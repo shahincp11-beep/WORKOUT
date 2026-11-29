@@ -47,20 +47,24 @@ function save(){try{const {edit,view,...keep}=S;const j=JSON.stringify(keep);loc
 let PERSIST=false;try{navigator.storage?.persist?.().then(ok=>{PERSIST=!!ok}).catch(()=>{})}catch(e){}
 
 // ---------- backup: export / import ----------
-function exportData(){const {edit,view,...keep}=S;const j=JSON.stringify({app:"workout",key:KEY,ver:1,saved:new Date().toISOString(),data:keep,photos:PHD,health:HD},null,1);
+function exportData(){const j=JSON.stringify(backupJSON(),null,1);
   const name=`workout-backup-${today()}.json`,file=new File([j],name,{type:"application/json"});
   if(navigator.canShare?.({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return;}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);toast("Backup saved");}
 function importData(f){if(!f)return;const r=new FileReader();
-  r.onload=()=>{let o=null;try{o=JSON.parse(r.result)}catch(e){}
+  r.onload=()=>{let o=null;try{o=JSON.parse(r.result)}catch(e){}applyBackup(o);};
+  r.onerror=()=>toast("Couldn't read that file");r.readAsText(f);}
+// Used by Import Backup and by Restore From Cloud (Phase 5a). Returns false if it isn't a Workout backup.
+function backupJSON(){const {edit,view,...keep}=S;return {app:"workout",key:KEY,ver:1,saved:new Date().toISOString(),data:keep,photos:PHD,health:HD};}
+function applyBackup(o){{
     const d=o&&o.app==="workout"&&o.data&&typeof o.data==="object"?o.data:(o&&o.plans&&typeof o==="object"?o:null);
-    if(!d){toast("That file isn't a Workout backup");return;}
+    if(!d){toast("That file isn't a Workout backup");return false;}
     try{const {edit,view,...keep}=S;localStorage.setItem(KEY+"_preimport",JSON.stringify(keep))}catch(e){}
     S=d;norm();save();applyLook();applyAccent();closeSheets();renderAll();scrollTo({top:0});toast("Backup restored");
     if(o.health&&typeof o.health==="object"&&o.health.days){const h=o.health;HD.days={...h.days,...HD.days};["sleep","ex","weight"].forEach(k=>{const m=new Map([...(h[k]||[]),...HD[k]].map(x=>[Array.isArray(x)?x[0]:x.start,x]));HD[k]=[...m.values()];});HD.sleep.sort((a,b)=>b.start.localeCompare(a.start));HD.ex.sort((a,b)=>b.start.localeCompare(a.start));HD.weight.sort((a,b)=>b[0].localeCompare(a[0]));HD.at=HD.at||h.at;hdSave();renderAll();}
-    if(o.photos&&typeof o.photos==="object")Promise.all(Object.entries(o.photos).filter(([k,v])=>PH[k]&&/^data:image\//.test(v)).map(([k,v])=>phSave(k,v))).then(renderAll).catch(()=>toast("Some photos couldn't be restored"));};
-  r.onerror=()=>toast("Couldn't read that file");r.readAsText(f);}
+    if(o.photos&&typeof o.photos==="object")Promise.all(Object.entries(o.photos).filter(([k,v])=>PH[k]&&/^data:image\//.test(v)).map(([k,v])=>phSave(k,v))).then(renderAll).catch(()=>toast("Some photos couldn't be restored"));
+    return true;}}
 let resetArm=false;
 
 // ---------- workout helpers ----------
@@ -528,7 +532,7 @@ function renderSettings(){
     <div class="lh">Rest Timer</div>
     <div class="group">${segRow("Must-do lifts","main",[60,90,120])}${segRow("Other exercises","other",[45,60,90])}</div>
     <p class="lf">The timer starts by itself when you tick a set. Shorter rest keeps your heart rate up for fat loss.</p>
-    ${ghUI()}${hdSettings()}
+    ${ghUI()}${hdSettings()}${cbUI()}
     <div class="lh">Data</div>
     <div class="group"><button class="cell" id="exportData"><span class="ct"><span class="t1">Export Backup</span><span class="t2">Save all your data as a file</span></span></button>
       <label class="cell"><span class="ct"><span class="t1">Import Backup</span><span class="t2">Restore from a backup file</span></span><input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
@@ -536,7 +540,7 @@ function renderSettings(){
     <div style="height:14px"></div>
     <div class="group"><button class="cell danger" id="resetAll">${resetArm?"Tap Again to Erase Everything":"Reset All Progress"}</button></div>
     <p class="lf">Erases workouts, weights, activity, checkups and diet logs on this phone. Your plan goes back to the default.</p>
-    <p class="ver">Four-Day Split · Version 1.4</p>`;}
+    <p class="ver">Four-Day Split · Version 1.5</p>`;}
 function openSettings(){renderSettings();openSheet("settings");ghStatus();}
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if($("settings").classList.contains("open"))renderSettings();});
 new MutationObserver(()=>{if($("settings").classList.contains("open"))renderSettings();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});

@@ -2,6 +2,8 @@
 // Holds the Google sign-in so the app never sees the Google secret.
 // Setup (Cloudflare dashboard): KV binding GH; secrets CLIENT_ID, CLIENT_SECRET, APP_KEY.
 // Reused by Phase 5 (encrypted cloud copy + iPhone/iPad sync).
+// Phase 5a: /api/backup stores copies that the app has already locked (AES-GCM) with your backup password.
+// The server never sees the password, so it cannot read them. KV keys "bk:<time>".
 
 const APP = "https://shahincp11-beep.github.io";
 const APP_PAGE = APP + "/WORKOUT/";
@@ -16,7 +18,7 @@ const TYPES = ["sleep", "steps", "distance", "floors", "altitude", "heart-rate",
   "core-body-temperature", "vo2-max", "run-vo2-max", "weight", "body-fat", "height", "blood-glucose", "nutrition-log", "hydration-log",
   "electrocardiogram", "irregular-rhythm-notification"];
 
-const cors = { "Access-Control-Allow-Origin": APP, "Access-Control-Allow-Headers": "X-App-Key, Content-Type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" };
+const cors = { "Access-Control-Allow-Origin": APP, "Access-Control-Allow-Headers": "X-App-Key, Content-Type", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Vary": "Origin" };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const page = (title, msg) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:17px -apple-system,system-ui;background:#000;color:#fff;text-align:center;padding:80px 24px"><h2>${title}</h2><p style="color:#aaa">${msg}</p><p><a href="${APP_PAGE}?google=1" style="display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600">Back to Workout</a></p></body>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 const rnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -255,6 +257,19 @@ async function mapLink(link) {
   return { error: "Too many redirects" };
 }
 
+// Backups kept: the newest 10, plus the newest of each day for 60 days.
+async function bkList(env) {
+  const out = []; let cursor;
+  do { const r = await env.GH.list({ prefix: "bk:", cursor }); out.push(...r.keys.map(k => ({ id: k.name, ...(k.metadata || {}) }))); cursor = r.list_complete ? null : r.cursor; } while (cursor);
+  return out.map(b => ({ ...b, t: b.t || +b.id.slice(3) })).sort((a, b) => b.t - a.t);
+}
+async function bkPrune(env) {
+  const l = await bkList(env), keep = new Set(l.slice(0, 10).map(b => b.id)), days = new Set(), old = Date.now() - 60 * 864e5;
+  for (const b of l) { const d = new Date(b.t + 11 * 36e5).toISOString().slice(0, 10); if (b.t >= old && !days.has(d)) { days.add(d); keep.add(b.id); } }
+  const del = l.filter(b => !keep.has(b.id)); for (const b of del) await env.GH.delete(b.id);
+  return del.length;
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname;
@@ -275,6 +290,23 @@ export default {
 
     if (!keyOk(req, env)) return json({ error: "Wrong app key" }, 401);
     const tz = u.searchParams.get("tz") || "Australia/Sydney";
+
+    // Encrypted cloud backup (Phase 5a) – works even when Google is not connected
+    if (p === "/api/backups") return json({ list: await bkList(env) });
+    if (p === "/api/backup" && req.method === "PUT") {
+      const body = await req.text();
+      let o = null; try { o = JSON.parse(body); } catch {}
+      if (!o || o.v !== 1 || !o.data || !o.iv || !o.salt) return json({ error: "Not a locked backup" }, 400);
+      if (body.length > 24e6) return json({ error: "Backup too large" }, 413);
+      const t = Date.now(), id = "bk:" + t;
+      await env.GH.put(id, body, { metadata: { t, size: body.length, dev: String(o.dev || "").slice(0, 20) } });
+      return json({ ok: true, id, t, size: body.length, pruned: await bkPrune(env) });
+    }
+    if (p === "/api/backup") {
+      const id = u.searchParams.get("id") || ""; if (!/^bk:\d+$/.test(id)) return json({ error: "Bad id" }, 400);
+      const b = await env.GH.get(id); if (!b) return json({ error: "Backup not found" }, 404);
+      return new Response(b, { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
 
     // Gym location (Phase 4c): open a Google Maps share link and read the exact spot from it
     if (p === "/api/maplink") return json(await mapLink(u.searchParams.get("u") || ""));

@@ -37,6 +37,13 @@
 - Recent list → tap to correct date, time, sets, cardio, kg, reps, minutes or delete. Own exercises: S.custom[dayKey]=[[name,group,"Your own","3 × 10"]] (added to d.lib on load).
 - First renderAll() is at the end of gym.js.
 
+## Encrypted cloud backup (Phase 5a)
+- `js/cloud.js` (loads after cardio.js) – Settings → Cloud Backup. Settings in localStorage `workout_cloud` {pw, auto, last, hash, err} (outside S and backups).
+- Same content as Export Backup (`backupJSON()`), gzip → AES-GCM 256 with a key from the backup password (PBKDF2-SHA256 310k, new salt + iv each copy). Checked to unlock before sending.
+- Server: PUT `/api/backup` (locked JSON only), GET `/api/backups` (list), GET `/api/backup?id=bk:<time>`. KV keys `bk:<time>`; keeps newest 10 + newest per day for 60 days.
+- Auto: on open, on leaving the app, every 15 min while open – only if data changed, at most every 15 min.
+- Restore From Cloud → pick → unlock on device → summary → `applyBackup(o)` (same as Import: `split4v3_preimport` safety copy first, Google days merged).
+
 ## Walking / Swimming / Running (Phase 4d-2)
 - `js/cardio.js` (loads before gym.js) – Activity segment S.aseg (today/walk/swim/run); reads HD.ex only (no manual tracking). Last session tiles (time, distance, pace, laps or steps, HR, kcal, zones), insight, 6-week charts (distance per week, pace, HR), session list → pop-up.
 - Laps: e.laps (server, from exercise metrics) or the day's swim lengths HD.days[d].swimL. Server also sends e.pool, e.hrMax.
