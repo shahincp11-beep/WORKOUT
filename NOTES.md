@@ -56,3 +56,7 @@
 ## Walking / Swimming / Running (Phase 4d-2)
 - `js/cardio.js` (loads before gym.js) – Activity segment S.aseg (today/walk/swim/run); reads HD.ex only (no manual tracking). Last session tiles (time, distance, pace, laps or steps, HR, kcal, zones), insight, 6-week charts (distance per week, pace, HR), session list → pop-up.
 - Laps: e.laps (server, from exercise metrics) or the day's swim lengths HD.days[d].swimL. Server also sends e.pool, e.hrMax.
+
+## Long-term insights (Phase 6c)
+- `js/trends.js` (after analysis.js) – `trUI()` under Analysis in Insights. Long-Term Trends: S.trP w/m/y = last 7/30/365 days vs the same span before (TR_M rows, green better / orange worse), workouts and volume per month (12 months), records (best week, best month, most volume, longest 3+ week streak).
+- Night Shift vs Day Off: shAuto(d) = main sleep (hdMain) starts 5 am–3 pm → night-shift day. Corrections in S.shx[date] = 1/0 (tap a day in the 5-week calendar; taps cycle back to automatic). Compares sleep, score, deep+REM, recovery, HRV, RHR, steps, days trained, volume per workout over S.anP.

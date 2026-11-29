@@ -479,7 +479,7 @@ function buildReport(question){const L=[],td=today(),p=S.profile;
   return L.join("\n");}
 function renderInsights(){
   const ins=insights();
-  $("insBody").innerHTML=`${anUI()}
+  $("insBody").innerHTML=`${anUI()}${typeof trUI==="function"?trUI():""}
   <section class="sec"><div class="sh"><h2>AI Analysis</h2></div>
     <div class="card"><div style="display:flex;gap:12px;align-items:flex-start"><span class="itile" style="--ic:var(--tint);flex:none">${G.sparkle}</span><span class="ct"><span class="t1">Ask Claude about your progress</span><span class="t2">Copy a full report of your workouts, Fitbit Air activity, checkups and diet, then paste it into Claude for a personal analysis.</span></span></div>
       <textarea class="ask" id="askQ" placeholder="Add a question (optional), e.g. Why isn't my chest fat going down?"></textarea>
@@ -540,7 +540,7 @@ function renderSettings(){
     <div style="height:14px"></div>
     <div class="group"><button class="cell danger" id="resetAll">${resetArm?"Tap Again to Erase Everything":"Reset All Progress"}</button></div>
     <p class="lf">Erases workouts, weights, activity, checkups and diet logs on this phone. Your plan goes back to the default.</p>
-    <p class="ver">Four-Day Split · Version 1.7</p>`;}
+    <p class="ver">Four-Day Split · Version 1.8</p>`;}
 function openSettings(){renderSettings();openSheet("settings");ghStatus();}
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if($("settings").classList.contains("open"))renderSettings();});
 new MutationObserver(()=>{if($("settings").classList.contains("open"))renderSettings();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
