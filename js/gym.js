@@ -158,5 +158,5 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("button");
   if(ds.gyrp){const sk=D().key+"|"+ds.gyrp,e=find(ds.gyrp),dn=S.sets[sk]||0;S.rpc=S.rpc||{};S.rpc[sk]=Math.max(1,Math.min(100,(S.rpc[sk]??gyRep(D().key,ds.gyrp,e,dn))+ +ds.gyd));renderAll();return;}
   if(ds.gyns){const sk=D().key+"|"+ds.gyns,e=find(ds.gyns);S.nsx=S.nsx||{};const v=Math.max(1,Math.min(10,nSets(e,D().key)+ +ds.gyd));if(v===(parseInt(e[3])||3))delete S.nsx[sk];else S.nsx[sk]=v;renderAll();return;}
   if(b.id==="gyCustom"){closeSheets();setTimeout(gyAddCustom,250);return;}
-  if(ds.sess!=null){gyEditSess(+ds.sess);return;}
+  if(ds.sess!=null){smOpen(+ds.sess);return;}
 });

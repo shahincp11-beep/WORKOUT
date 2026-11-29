@@ -588,3 +588,8 @@ body.wlive main,body.wlive .screen{padding-bottom:calc(env(safe-area-inset-botto
 .cdseg{margin:0 0 14px}
 .cdfoot{display:flex;justify-content:space-between;align-items:center;margin:0 2px 4px;color:var(--label2);font-size:15px}
 .cdpc{width:min(420px,100%);max-height:86vh;overflow:auto}.cdpc .tiles{width:100%;text-align:left}.cdpc .zbars{width:100%;text-align:left}
+
+/* ---------- Phase 6a · After-workout summary ---------- */
+.smd{font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}.smd.up{color:var(--green)}.smd.dn{color:var(--label2)}
+.smv{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.smz .zb{grid-template-columns:minmax(0,1.3fr) 1fr 58px}.smz .zb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

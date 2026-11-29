@@ -44,6 +44,11 @@
 - Auto: on open, on leaving the app, every 15 min while open – only if data changed, at most every 15 min.
 - Restore From Cloud → pick → unlock on device → summary → `applyBackup(o)` (same as Import: `split4v3_preimport` safety copy first, Google days merged).
 
+## After-workout summary (Phase 6a)
+- `js/summary.js` – sheet `#sum`; opens after Finish (end of completeWorkout) and from Recent → tap; Edit Workout inside opens gyEditSess.
+- Sessions now also save `t0`/`t1` (timer start/end ms) and `s` (sets done per exercise). Older sessions work without them.
+- Shows time, sets, volume (kg × reps), HR/max/calories from Fitbit (HD.ex session overlapping t0–t1, else HD.hrToday points), personal records (heaviest kg, best Epley 1RM vs all earlier sessions), vs last time (same day key), time per exercise, muscles trained (sets per group), Fitbit HR zones.
+
 ## Walking / Swimming / Running (Phase 4d-2)
 - `js/cardio.js` (loads before gym.js) – Activity segment S.aseg (today/walk/swim/run); reads HD.ex only (no manual tracking). Last session tiles (time, distance, pace, laps or steps, HR, kcal, zones), insight, 6-week charts (distance per week, pace, HR), session list → pop-up.
 - Laps: e.laps (server, from exercise metrics) or the day's swim lengths HD.days[d].swimL. Server also sends e.pool, e.hrMax.

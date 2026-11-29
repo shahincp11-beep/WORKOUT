@@ -189,7 +189,7 @@ function renderVid(){const {n,q}=VID,v=vidOf(n),own=!!S.vids[n],def=S.defVids&&D
     ${own?`<div class="group vbtn"><button type="button" class="cell danger" id="vidDel">${def?"Back to Default Video":"Remove My Video"}</button></div>`:""}
     <div class="group vbtn"><button type="button" class="cell" id="vidClose" style="justify-content:center">Close</button></div></div>`;}
 function openSheet(id){closeMenu();$(id).classList.add("open");$("scrim").classList.add("open");document.body.style.overflow="hidden";}
-function closeSheets(){["sheet","settings","form","alts","vid"].forEach(id=>$(id).classList.remove("open"));$("vidBody").innerHTML="";$("scrim").classList.remove("open");document.body.style.overflow="";}
+function closeSheets(){["sheet","settings","form","alts","vid","sum"].forEach(id=>$(id).classList.remove("open"));$("vidBody").innerHTML="";$("scrim").classList.remove("open");document.body.style.overflow="";}
 const openLib=()=>openSheet("sheet");
 const G_BOOKS=sv('<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h1A1.5 1.5 0 0 1 9 5.5V20M9 20V8.5A1.5 1.5 0 0 1 10.5 7h1A1.5 1.5 0 0 1 13 8.5V20M14.6 8.6l1.5-.4a1.5 1.5 0 0 1 1.8 1l2.8 10M3.5 20h17"/>');
 const G_GEAR=sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',{w:1.8});
@@ -244,7 +244,7 @@ function renderHome(){
       ${i===S.day?'<span class="badge">Up next</span>':""}<span class="dic">${G.tab[d.icon]}</span><span class="dn">Day ${i+1}</span><span class="dt">${dname(d)}</span>
       <span class="dm">${st.p.length} exercises · ~${st.mins} min${prog}<br>${last?`Last done ${fmtD(last.d)}`:"Not done yet"}</span></button>`;}).join("");
   const rec=S.sessions.map((x,i)=>({...x,i})).reverse().slice(0,6);
-  $("recent").innerHTML=rec.length?rec.map(x=>{const d=dayByKey(x.k);if(!d)return"";return `<button class="cell" style="--inset:58px" data-sess="${x.i}" aria-label="Edit ${dname(d)}, ${fmtD(x.d)}"><span class="itile" style="--ic:var(${d.color})">${G.tab[d.icon]}</span><span class="ct"><span class="t1">${dname(d)}</span><span class="t2">${x.done}/${x.total} sets${x.mins?` · ${x.mins} min`:""}${x.cm?` · ${x.cm} min cardio`:""}</span></span><span class="acc">${fmtD(x.d,{day:"numeric",month:"short"})}</span><span class="chev">›</span></button>`}).join("")
+  $("recent").innerHTML=rec.length?rec.map(x=>{const d=dayByKey(x.k);if(!d)return"";return `<button class="cell" style="--inset:58px" data-sess="${x.i}" aria-label="Summary of ${dname(d)}, ${fmtD(x.d)}"><span class="itile" style="--ic:var(${d.color})">${G.tab[d.icon]}</span><span class="ct"><span class="t1">${dname(d)}</span><span class="t2">${x.done}/${x.total} sets${x.mins?` · ${x.mins} min`:""}${x.cm?` · ${x.cm} min cardio`:""}</span></span><span class="acc">${fmtD(x.d,{day:"numeric",month:"short"})}</span><span class="chev">›</span></button>`}).join("")
     :emptyCell("No workouts yet","Finished workouts will show here. Tap one to correct times, reps or weights.");
 }
 
@@ -301,14 +301,14 @@ function renderLib(){
 }
 
 function completeWorkout(){
-  const d=D(),k=d.key,p=plan();let done=0,total=0;const w={},r={},x={};
-  p.forEach(n=>{const e=find(n);if(!e)return;const ns=nSets(e,k);total+=ns;done+=Math.min(S.sets[k+"|"+n]||0,ns);const kg=num(S.wts[k+"|"+n]);if(kg)w[n]=kg;const rp=S.reps?.[k+"|"+n];if(rp&&rp.length)r[n]=rp.slice();const ms=gxMs(S.gyT?.[k+"|"+n]);if(ms>=6e3)x[n]=Math.round(ms/6e3)/10;});
+  const d=D(),k=d.key,p=plan();let done=0,total=0;const w={},r={},x={},s={};
+  p.forEach(n=>{const e=find(n);if(!e)return;const ns=nSets(e,k);total+=ns;const sd=Math.min(S.sets[k+"|"+n]||0,ns);done+=sd;if(sd)s[n]=sd;const kg=num(S.wts[k+"|"+n]);if(kg)w[n]=kg;const rp=S.reps?.[k+"|"+n];if(rp&&rp.length)r[n]=rp.slice();const ms=gxMs(S.gyT?.[k+"|"+n]);if(ms>=6e3)x[n]=Math.round(ms/6e3)/10;});
   const cm=cardioPending(k);
   if(cm){S.log=S.log.filter(x=>x.d>=daysAgo(60));S.log.push({d:today(),m:cm});}
-  const el=S.started?(S.started.p||Date.now())-S.started.t:0,st=S.started&&S.started.k===k&&el<6*36e5?Math.round(el/6e4):null;S.started=null;
-  S.sessions.push({d:today(),k,done,total,cm,w,...(Object.keys(r).length?{r}:{}),...(Object.keys(x).length?{x}:{}),...(S.gyRd?{rd:S.gyRd}:{}),...(st?{mins:st}:{})});if(S.sessions.length>500)S.sessions=S.sessions.slice(-500);
+  const el=S.started?(S.started.p||Date.now())-S.started.t:0,st=S.started&&S.started.k===k&&el<6*36e5?Math.round(el/6e4):null,tt=st?{t0:S.started.t,t1:S.started.p||Date.now()}:{};S.started=null;
+  S.sessions.push({d:today(),k,done,total,cm,w,...(Object.keys(r).length?{r}:{}),...(Object.keys(x).length?{x}:{}),...(S.gyRd?{rd:S.gyRd}:{}),...(st?{mins:st}:{}),...(Object.keys(s).length?{s}:{}),...tt});if(S.sessions.length>500)S.sessions=S.sessions.slice(-500);
   S.last=`${dname(d)}, ${fmtD(today())}`;S.count++;clearProgress(k);S.day=(S.view+1)%DAYS.length;S.nextBy[S.prog]=S.day;S.view=null;S.edit=false;stopRest();
-  renderAll();scrollTo({top:0});toast(`Workout saved. Next: ${DAYS[S.day].name[0]}`);}
+  renderAll();scrollTo({top:0});toast(`Workout saved. Next: ${DAYS[S.day].name[0]}`);smOpen(S.sessions.length-1);}
 
 // ---------- 2 · activity ----------
 const MET=[
@@ -540,7 +540,7 @@ function renderSettings(){
     <div style="height:14px"></div>
     <div class="group"><button class="cell danger" id="resetAll">${resetArm?"Tap Again to Erase Everything":"Reset All Progress"}</button></div>
     <p class="lf">Erases workouts, weights, activity, checkups and diet logs on this phone. Your plan goes back to the default.</p>
-    <p class="ver">Four-Day Split · Version 1.5</p>`;}
+    <p class="ver">Four-Day Split · Version 1.6</p>`;}
 function openSettings(){renderSettings();openSheet("settings");ghStatus();}
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if($("settings").classList.contains("open"))renderSettings();});
 new MutationObserver(()=>{if($("settings").classList.contains("open"))renderSettings();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
