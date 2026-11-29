@@ -129,8 +129,8 @@ function gyEditSess(i){const x=S.sessions[i];if(!x)return;const d=dayByKey(x.k);
     foot:"",onSave:v=>{if(v.date)x.d=v.date;if(v.mins!=null)x.mins=v.mins;else delete x.mins;if(v.done!=null)x.done=Math.min(v.done,x.total);x.cm=v.cm||0;
       names.forEach((n,j)=>{const kg=v["kg"+j],mn=v["mn"+j],rp=String(v["rp"+j]||"").split(/[,\s]+/).map(Number).filter(z=>z>0);
         x.w=x.w||{};if(kg)x.w[n]=kg;else delete x.w[n];x.x=x.x||{};if(mn)x.x[n]=mn;else delete x.x[n];x.r=x.r||{};if(rp.length)x.r[n]=rp;else delete x.r[n];});
-      S.sessions.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);toast("Workout updated");},
-    onDelete:()=>{S.sessions.splice(S.sessions.indexOf(x),1);S.count=Math.max(0,S.count-1);toast("Workout deleted");}});}
+      x.u=Date.now();S.sessions.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);toast("Workout updated");},
+    onDelete:()=>{typeof syGone==="function"&&syGone(x.id);S.sessions.splice(S.sessions.indexOf(x),1);S.count=Math.max(0,S.count-1);toast("Workout deleted");}});}
 
 // your own exercise (Add Exercise sheet → Create Your Own)
 function gyAddCustom(){const d=D(),k=d.key;openForm({title:"New Exercise",values:{sets:3,reps:"10"},groups:[{fields:[{k:"name",label:"Name",type:"text",ph:"e.g. Cable crunch"},{k:"grp",label:"Muscle group",type:"text",ph:d.groups[0]},{k:"sets",label:"Sets"},{k:"reps",label:"Reps",type:"text",ph:"10–12"}],foot:"It's added to this workout and stays in its exercise list."}],

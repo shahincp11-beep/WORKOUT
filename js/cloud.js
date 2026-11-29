@@ -56,7 +56,7 @@ async function cbRun(what, fn) {
 // Automatic: on open, when leaving the app and every 15 min while open – only if data changed, at most every 15 min.
 function cbAuto() {
   if (!cbOn() || CB.auto === false || cbBusy || navigator.onLine === false) return;
-  if (Date.now() - Math.max(CB.last?.t || 0, cbAt) < 15 * 6e4) return;
+  if (Date.now() - Math.max(CB.last?.t || 0, cbAt) < (CB.sync !== false ? 1 : 15) * 6e4) return; // 5b: changes leave within a minute when sync is on
   cbAt = Date.now(); cbRun("auto", () => cbBackup(false));
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) cbAuto(); else setTimeout(cbAuto, 4000); });
@@ -73,7 +73,7 @@ function cbUI() {
     ${ghRow("Last backup", (L ? cbAgo(L.t) + " · " + L.dev : "None yet") + b("auto"), CB.err ? "Last try failed: " + esc(CB.err.m) : L ? cbMB(L.size) + ", locked" : "")}
     <label class="cell field"><span class="t1">Password</span><input id="cbPw" type="${cbShow ? "text" : "password"}" style="width:180px" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="At least 8 characters" value="${esc(CB.pw || "")}"></label>
     <button class="cell action" id="cbEye"><span class="lbl">${cbShow ? "Hide" : "Show"} Password</span></button>
-    <label class="cell"><span class="ct"><span class="t1">Automatic Backup</span><span class="t2">When your data changes, at most every 15 min</span></span><input type="checkbox" class="sw" id="cbAuto" ${CB.auto !== false ? "checked" : ""}${cbOn() ? "" : " disabled"}></label>
+    <label class="cell"><span class="ct"><span class="t1">Automatic Backup</span><span class="t2">When your data changes, at most every ${CB.sync !== false ? "minute (sync is on)" : "15 min"}</span></span><input type="checkbox" class="sw" id="cbAuto" ${CB.auto !== false ? "checked" : ""}${cbOn() ? "" : " disabled"}></label>
     <button class="cell action" id="cbNow"${dis(cbOn())}><span class="lbl">Back Up Now${b("now")}</span></button>
     <button class="cell action" id="cbRestore"${dis(srv)}><span class="lbl">Restore From Cloud${b("list")}</span></button>
   </div>

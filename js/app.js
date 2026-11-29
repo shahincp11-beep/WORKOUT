@@ -371,14 +371,14 @@ function openCheckupForm(rec){
       {title:"Notes",fields:[{k:"note",label:"Notes",type:"note",ph:"Doctor's comments, medication changes…"}]}],
     onSave(v){const r={id:rec?.id||uid(),d:v.d||today()};["tc","ldl","hdl","tg","glu","a1c","sys","dia"].forEach(k=>{if(v[k]!=null)r[k]=v[k];});if(v.note)r.note=v.note;
       S.checkups=S.checkups.filter(x=>x.id!==r.id);S.checkups.push(r);toast("Checkup saved");},
-    onDelete:rec?()=>{S.checkups=S.checkups.filter(x=>x.id!==rec.id);toast("Checkup deleted");}:null});}
+    onDelete:rec?()=>{typeof syGone==="function"&&syGone(rec.id);S.checkups=S.checkups.filter(x=>x.id!==rec.id);toast("Checkup deleted");}:null});}
 function openBodyForm(rec){
   const lastB=sortD(S.body).pop();
   openForm({title:rec?"Body Measurement":"Log Weight",values:rec||{d:today()},
     groups:[{fields:[{k:"d",label:"Date",type:"date"},{k:"kg",label:"Weight",unit:"kg",ph:lastB?.kg??"—"},{k:"waist",label:"Waist",unit:"cm",ph:lastB?.waist??"—"},{k:"bf",label:"Body fat",unit:"%",ph:lastB?.bf??"—"}],foot:"Weigh in the morning after the toilet, before eating, for the most consistent numbers."}],
     onSave(v){if(v.kg==null&&v.waist==null&&v.bf==null)return;const r={id:rec?.id||uid(),d:v.d||today()};["kg","waist","bf"].forEach(k=>{if(v[k]!=null)r[k]=v[k];});
       S.body=S.body.filter(x=>x.id!==r.id&&!(x.d===r.d&&!rec));S.body.push(r);toast("Saved");},
-    onDelete:rec?()=>{S.body=S.body.filter(x=>x.id!==rec.id);toast("Deleted");}:null});}
+    onDelete:rec?()=>{typeof syGone==="function"&&syGone(rec.id);S.body=S.body.filter(x=>x.id!==rec.id);toast("Deleted");}:null});}
 function latestVal(list,k){const r=sortD(list).filter(x=>x[k]!=null);return r.length?{v:r[r.length-1][k],d:r[r.length-1].d,prev:r.length>1?r[r.length-2][k]:null,all:r}:null;}
 function targets(){const w=latestVal(S.body,"kg")?.v,a=num(S.profile.age),h=num(S.profile.height);
   if(!w)return null;const bmr=h&&a?10*w+6.25*h-5*a+5:w*22;const kcal=Math.round((bmr*1.55-400)/50)*50;
@@ -532,7 +532,7 @@ function renderSettings(){
     <div class="lh">Rest Timer</div>
     <div class="group">${segRow("Must-do lifts","main",[60,90,120])}${segRow("Other exercises","other",[45,60,90])}</div>
     <p class="lf">The timer starts by itself when you tick a set. Shorter rest keeps your heart rate up for fat loss.</p>
-    ${ghUI()}${hdSettings()}${cbUI()}
+    ${ghUI()}${hdSettings()}${cbUI()}${typeof syUI==="function"?syUI():""}
     <div class="lh">Data</div>
     <div class="group"><button class="cell" id="exportData"><span class="ct"><span class="t1">Export Backup</span><span class="t2">Save all your data as a file</span></span></button>
       <label class="cell"><span class="ct"><span class="t1">Import Backup</span><span class="t2">Restore from a backup file</span></span><input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
@@ -540,7 +540,7 @@ function renderSettings(){
     <div style="height:14px"></div>
     <div class="group"><button class="cell danger" id="resetAll">${resetArm?"Tap Again to Erase Everything":"Reset All Progress"}</button></div>
     <p class="lf">Erases workouts, weights, activity, checkups and diet logs on this phone. Your plan goes back to the default.</p>
-    <p class="ver">Four-Day Split · Version 1.8</p>`;}
+    <p class="ver">Four-Day Split · Version 1.9</p>`;}
 function openSettings(){renderSettings();openSheet("settings");ghStatus();}
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if($("settings").classList.contains("open"))renderSettings();});
 new MutationObserver(()=>{if($("settings").classList.contains("open"))renderSettings();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});

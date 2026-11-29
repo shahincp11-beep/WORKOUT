@@ -60,3 +60,8 @@
 ## Long-term insights (Phase 6c)
 - `js/trends.js` (after analysis.js) – `trUI()` under Analysis in Insights. Long-Term Trends: S.trP w/m/y = last 7/30/365 days vs the same span before (TR_M rows, green better / orange worse), workouts and volume per month (12 months), records (best week, best month, most volume, longest 3+ week streak).
 - Night Shift vs Day Off: shAuto(d) = main sleep (hdMain) starts 5 am–3 pm → night-shift day. Corrections in S.shx[date] = 1/0 (tap a day in the 5-week calendar; taps cycle back to automatic). Compares sleep, score, deep+REM, recovery, HRV, RHR, steps, days trained, volume per workout over S.anP.
+
+## iPhone & iPad sync (Phase 5b)
+- `js/sync.js` (after cloud.js) – no server change: pulls the other device's newest locked copy from /api/backups (dev ≠ this device, t > CB.syT), unlocks, merges, then pushes via cbBackup. CB: sync (on/off), syT, syDev, syAt, syN.
+- Merge (syMerge): sessions joined by id (old ones get the same id on both devices, S.syV; new ones random), later edit wins (x.u), deletes travel as S.gone[id]; checkups/body by id; log joined; act/meals/protein/vids/shx joined per key; custom exercises joined by name; other keys: latest change wins using S._k (per-key change times stamped in save()). Per device: tab, filters, running workout (started, gyT…); while a workout runs, its sets/checks/reps stay local.
+- Safety copy `split4v3_presync` before each merge; Settings → Undo Last Sync Change. Auto backup throttle is 1 min while sync is on.
