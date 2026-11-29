@@ -593,3 +593,18 @@ body.wlive main,body.wlive .screen{padding-bottom:calc(env(safe-area-inset-botto
 .smd{font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}.smd.up{color:var(--green)}.smd.dn{color:var(--label2)}
 .smv{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .smz .zb{grid-template-columns:minmax(0,1.3fr) 1fr 58px}.smz .zb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---------- Phase 6b · Analysis ---------- */
+.anseg{margin:2px 0}
+.anrec{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center}
+.anbig{display:flex;flex-direction:column;align-items:center;justify-content:center;width:96px;height:96px;border-radius:50%;box-shadow:inset 0 0 0 6px color-mix(in srgb,var(--c) 75%,transparent)}
+.anbig b{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}.anbig span{font-size:11px;color:var(--label2);text-align:center;max-width:76px;margin-top:3px}
+.anstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.anstat div{display:flex;flex-direction:column;gap:2px}
+.anstat span{font-size:12px;color:var(--label2)}.anstat b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.anwhy{grid-column:1/-1;margin:4px 0 0;font-size:13px;color:var(--label2)}
+.anstack{display:flex;flex-direction:column;gap:10px}
+.ancal{display:grid;grid-template-columns:repeat(var(--w),1fr);gap:3px;padding:6px 0 2px}.ancal>div{display:grid;gap:3px}
+.ancal i{display:block;aspect-ratio:1;border-radius:3px;background:var(--fill2);max-height:22px}
+.ancal i.x{background:none}.ancal i.l1{background:color-mix(in srgb,var(--green) 45%,transparent)}.ancal i.l2{background:color-mix(in srgb,var(--green) 72%,transparent)}.ancal i.l3{background:var(--green)}
+.ancap{display:flex;justify-content:space-between;gap:10px;margin:2px 0 4px;font-size:12px;color:var(--label2)}
+.ansel{flex:1;min-width:0;max-width:62%;border:none;background:none;color:var(--tint);font:400 17px var(--sys);text-align:right;text-align-last:right;-webkit-appearance:none;appearance:none}
+@media (min-width:744px){.anstack{display:grid;grid-template-columns:1fr 1fr;gap:14px}.antiles{grid-template-columns:repeat(4,1fr)}}

@@ -49,6 +49,10 @@
 - Sessions now also save `t0`/`t1` (timer start/end ms) and `s` (sets done per exercise). Older sessions work without them.
 - Shows time, sets, volume (kg × reps), HR/max/calories from Fitbit (HD.ex session overlapping t0–t1, else HD.hrToday points), personal records (heaviest kg, best Epley 1RM vs all earlier sessions), vs last time (same day key), time per exercise, muscles trained (sets per group), Fitbit HR zones.
 
+## Analysis (Phase 6b)
+- `js/analysis.js` – `anUI()` at the top of Insights. Filters S.anP (28/84/182/365 days), S.anK (all or a day key), S.anEx (exercise).
+- Recovery (anRec(d): same weights as gymReady, per day), sleep (time asleep, score, deep+REM %, bedtime and spread), HRV, resting HR, workouts per week, consistency calendar, volume and sets per week/month, sets per muscle, strength (Epley 1RM per session) and all lifts first → latest. Uses smVolT/smE1/smSets from summary.js.
+
 ## Walking / Swimming / Running (Phase 4d-2)
 - `js/cardio.js` (loads before gym.js) – Activity segment S.aseg (today/walk/swim/run); reads HD.ex only (no manual tracking). Last session tiles (time, distance, pace, laps or steps, HR, kcal, zones), insight, 6-week charts (distance per week, pace, HR), session list → pop-up.
 - Laps: e.laps (server, from exercise metrics) or the day's swim lengths HD.days[d].swimL. Server also sends e.pool, e.hrMax.
