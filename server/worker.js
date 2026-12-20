@@ -270,6 +270,59 @@ async function bkPrune(env) {
   return del.length;
 }
 
+
+// ---------- Phase 9: one-tap Sync with MyFit Insights (Claude connector) ----------
+// /mcp/<key> is a small MCP server for the "MyFit" connector in Claude. The key lives in KV "mcpkey" and is made by the app
+// (Settings → Cloud Backup → Connect Claude, which calls /api/mcp-setup with the app key). Everything it hands out is the
+// same locked copy the app uploads: Claude and the server never see your password or your data unlocked.
+// Changes sent back from MyFit Insights are locked on your device too, stored as KV "in:<time>", and wait in the app.
+const PART = 500000;
+const MCP_TOOLS = [
+  { name: "myfit_latest", description: "Newest locked (encrypted) MyFit backup: id, time, size and number of parts. Unlocking needs the user's backup password on their device.", inputSchema: { type: "object", properties: {} } },
+  { name: "myfit_part", description: "One part of a locked MyFit backup, as text. Join parts 0..n-1 in order to get the locked JSON.", inputSchema: { type: "object", properties: { id: { type: "string" }, i: { type: "integer", minimum: 0 } }, required: ["id", "i"] } },
+  { name: "myfit_send", description: "Send changes (already locked with the user's backup password) to the MyFit app, where they wait until the user taps Apply.", inputSchema: { type: "object", properties: { locked: { type: "object", description: "Locked JSON {v,it,salt,iv,gz,data}" }, n: { type: "integer", description: "Number of changes" } }, required: ["locked"] } },
+  { name: "myfit_inbox", description: "Changes waiting in the MyFit app (times and counts only).", inputSchema: { type: "object", properties: {} } }];
+async function inList(env) { const r = await env.GH.list({ prefix: "in:" }); return r.keys.map(k => ({ id: k.name, ...(k.metadata || {}) })).sort((a, b) => b.t - a.t); }
+async function mcpTool(env, name, a) {
+  if (name === "myfit_latest") {
+    const l = (await bkList(env)).sort((x, y) => (y.t || 0) - (x.t || 0)); if (!l.length) throw new Error("No cloud backup yet. Turn on Cloud Backup in MyFit.");
+    const b = l[0]; return { id: b.id, t: b.t, size: b.size, parts: Math.ceil((b.size || 1) / PART), dev: b.dev || "" };
+  }
+  if (name === "myfit_part") {
+    const id = String(a.id || ""); if (!/^bk:\d+$/.test(id)) throw new Error("Bad id");
+    const b = await env.GH.get(id); if (!b) throw new Error("Backup not found");
+    const i = Math.max(0, a.i | 0), n = Math.ceil(b.length / PART); if (i >= n) throw new Error("No such part");
+    return { i, n, d: b.slice(i * PART, (i + 1) * PART) };
+  }
+  if (name === "myfit_send") {
+    const o = a.locked; if (!o || o.v !== 1 || !o.data || !o.iv || !o.salt) throw new Error("Changes must be locked first");
+    const body = JSON.stringify(o); if (body.length > 1e6) throw new Error("Too large");
+    const t = Date.now(), id = "in:" + t; await env.GH.put(id, body, { metadata: { t, n: a.n | 0 }, expirationTtl: 60 * 864e2 });
+    return { ok: true, id, t };
+  }
+  if (name === "myfit_inbox") return { list: await inList(env) };
+  throw new Error("Unknown tool");
+}
+async function mcp(req, env) {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
+  let m; try { m = await req.json(); } catch { return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 }); }
+  const one = async q => {
+    if (q.id === undefined) return null; // notification
+    const ok = result => ({ jsonrpc: "2.0", id: q.id, result });
+    if (q.method === "initialize") return ok({ protocolVersion: q.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "MyFit", version: "1.0.0" } });
+    if (q.method === "ping") return ok({});
+    if (q.method === "tools/list") return ok({ tools: MCP_TOOLS });
+    if (q.method === "tools/call") {
+      try { const r = await mcpTool(env, q.params?.name, q.params?.arguments || {}); return ok({ content: [{ type: "text", text: JSON.stringify(r) }], structuredContent: r }); }
+      catch (e) { return ok({ content: [{ type: "text", text: String(e.message || e) }], isError: true }); }
+    }
+    return { jsonrpc: "2.0", id: q.id, error: { code: -32601, message: "Method not found" } };
+  };
+  const out = Array.isArray(m) ? (await Promise.all(m.map(one))).filter(Boolean) : await one(m);
+  if (!out || (Array.isArray(out) && !out.length)) return new Response(null, { status: 202 });
+  return Response.json(out, { headers: { "Cache-Control": "no-store" } });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname;
@@ -287,6 +340,9 @@ export default {
       await env.GH.put("tok", JSON.stringify({ refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, scope: j.scope || "", since: Date.now() }));
       return page("Connected ✓", "Google Health is linked to your Workout app. Go back to the app to test it.");
     }
+
+    // MyFit connector for Claude (Phase 9)
+    if (p.startsWith("/mcp/")) { const k = await env.GH.get("mcpkey"); if (!k || p !== "/mcp/" + k) return new Response("Not found", { status: 404 }); return mcp(req, env); }
 
     if (!keyOk(req, env)) return json({ error: "Wrong app key" }, 401);
     const tz = u.searchParams.get("tz") || "Australia/Sydney";
@@ -306,6 +362,21 @@ export default {
       const id = u.searchParams.get("id") || ""; if (!/^bk:\d+$/.test(id)) return json({ error: "Bad id" }, 400);
       const b = await env.GH.get(id); if (!b) return json({ error: "Backup not found" }, 404);
       return new Response(b, { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+
+    // Phase 9: connector link + changes from MyFit Insights
+    if (p === "/api/mcp-setup" && req.method === "POST") {
+      let k = await env.GH.get("mcpkey"); if (!k || u.searchParams.get("new") === "1") { k = rnd(); await env.GH.put("mcpkey", k); }
+      return json({ url: u.origin + "/mcp/" + k });
+    }
+    if (p === "/api/inbox" && req.method === "GET") {
+      const l = await inList(env); const out = [];
+      for (const x of l.slice(0, 10)) { const b = await env.GH.get(x.id); if (b) out.push({ ...x, locked: JSON.parse(b) }); }
+      return json({ list: out });
+    }
+    if (p === "/api/inbox/done" && req.method === "POST") {
+      const id = u.searchParams.get("id") || ""; if (!/^in:\d+$/.test(id)) return json({ error: "Bad id" }, 400);
+      await env.GH.delete(id); return json({ ok: true });
     }
 
     // Gym location (Phase 4c): open a Google Maps share link and read the exact spot from it

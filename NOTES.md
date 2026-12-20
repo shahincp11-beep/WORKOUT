@@ -71,3 +71,11 @@
 - Personal health details are never in the code: they come from `S.hp`, a private "MyFit health profile" JSON imported in Insights → Heart (Choose File). It is saved with your data, in backups and encrypted cloud copies. Checkups added in Health → Checkups (mmol/L) are merged in automatically.
 - Latest blood test counts 80%, the one before 16%, older ones 4% (weighted LDL etc.).
 - Styles at the end of css/app.css under "Phase 7", all classes prefixed `r` inside `.rp`.
+
+## Comeback plan + readiness version (Phase 8)
+- `js/comeback.js` (after gym.js) – days off since the last workout: 4–7 short (Upper → Lower), 8+ long (Full body 70% → Upper 90% → Lower 90%), then day 1 of the rotation. State is worked out from S.sessions (cbState); S.cbSkip[key] hides one. Comeback days cbf/cbu/cbl are opened with S.view=-1 + S.cbk (D() handles it); weights prefilled from your last kg × factor.
+- Readiness version: S.gyV={d,v} for today (light = must-do only, 2 sets; medium = optional exercises one set fewer; full). Suggested from gymReady() (<50 light, <75 medium), always your choice. plan() and nSets() are wrapped; sessions save v.
+
+## MyFit Insights Sync (Phase 9)
+- Server: `/mcp/<key>` MCP connector "MyFit" (tools myfit_latest, myfit_part, myfit_send, myfit_inbox); key in KV `mcpkey`, made by POST /api/mcp-setup (Settings → Cloud Backup → Get Connector Link). Locked changes from the artifact: KV `in:<time>` (60 days), GET /api/inbox, POST /api/inbox/done.
+- `js/inbox.js` (last) – pulls, unlocks with the Cloud Backup password, keeps S.inbox, banner on Insights. Apply only: ops.wts, ops.nsx, ops.drop (optional exercises). Safety copy split4v3_presync first (Undo Last Sync Change).
