@@ -68,9 +68,9 @@ function applyBackup(o){{
 let resetArm=false;
 
 // ---------- workout helpers ----------
-const D=()=>DAYS[S.view??S.day];
+const D=()=>S.view===-1?(dayByKey(S.cbk)||DAYS[S.day]):DAYS[S.view??S.day];
 const find=n=>D().lib.find(e=>e[0]===n);
-const nSets=(e,k)=>(k&&S.nsx?.[k+"|"+e[0]])||parseInt(e[3])||3; // S.nsx = your own set count per exercise
+let nSets=(e,k)=>(k&&S.nsx?.[k+"|"+e[0]])||parseInt(e[3])||3; // S.nsx = your own set count per exercise
 function rankIn(d,n){const sw=S.swaps[d.key]||{},o=Object.keys(sw).find(x=>sw[x]===n);if(o)n=o;const def=DEFAULT[d.key],i=def.indexOf(n);if(i>=0)return i;
   const e=d.lib.find(x=>x[0]===n),g=e?e[1]:"";let pos=-1;def.forEach((m,j)=>{const f=d.lib.find(x=>x[0]===m);if(f&&f[1]===g)pos=j;});
   return (pos>=0?pos:def.length)+0.5+d.lib.findIndex(x=>x[0]===n)/1000;}
@@ -105,7 +105,7 @@ function swapEx(k,from,to){const d=dayByKey(k),p=planFor(d),i=p.indexOf(from);if
   const sw=S.swaps[k]||(S.swaps[k]={}),orig=Object.keys(sw).find(o=>sw[o]===from)||from;
   if(to===orig)delete sw[orig];else sw[orig]=to;
   p[i]=to;delete S.sets[k+"|"+from];planFor(d);}
-const plan=()=>planFor(D());
+let plan=()=>planFor(D());
 const missing=()=>{const k=D().key,p=plan();return Object.keys(AREAS[k]).filter(a=>!AREAS[k][a].some(n=>p.includes(n)))};
 function fillGaps(){const k=D().key,p=plan();let added=0;
   missing().forEach(a=>{if(p.length<MAX){const opts=shuffle(AREAS[k][a]);p.push(opts.find(n=>tierOf(k,n)==="r")||opts[0]);added++}});return added;}
@@ -306,7 +306,7 @@ function completeWorkout(){
   const cm=cardioPending(k);
   if(cm){S.log=S.log.filter(x=>x.d>=daysAgo(60));S.log.push({d:today(),m:cm});}
   const el=S.started?(S.started.p||Date.now())-S.started.t:0,st=S.started&&S.started.k===k&&el<6*36e5?Math.round(el/6e4):null,tt=st?{t0:S.started.t,t1:S.started.p||Date.now()}:{};S.started=null;
-  S.sessions.push({d:today(),k,done,total,cm,w,...(Object.keys(r).length?{r}:{}),...(Object.keys(x).length?{x}:{}),...(S.gyRd?{rd:S.gyRd}:{}),...(st?{mins:st}:{}),...(Object.keys(s).length?{s}:{}),...tt});if(S.sessions.length>500)S.sessions=S.sessions.slice(-500);
+  S.sessions.push({d:today(),k,done,total,cm,w,...(Object.keys(r).length?{r}:{}),...(Object.keys(x).length?{x}:{}),...(S.gyRd?{rd:S.gyRd}:{}),...(st?{mins:st}:{}),...(typeof gyVer==="function"&&gyVer()?{v:gyVer()}:{}),...(Object.keys(s).length?{s}:{}),...tt});if(S.sessions.length>500)S.sessions=S.sessions.slice(-500);
   S.last=`${dname(d)}, ${fmtD(today())}`;S.count++;clearProgress(k);S.day=(S.view+1)%DAYS.length;S.nextBy[S.prog]=S.day;S.view=null;S.edit=false;stopRest();
   renderAll();scrollTo({top:0});toast(`Workout saved. Next: ${DAYS[S.day].name[0]}`);smOpen(S.sessions.length-1);}
 

@@ -92,7 +92,7 @@ document.addEventListener("click", e => {
   if (!b) return;
   if (b.id === "hdLater") hdPopClose();
   if (b.id === "hdRe") { hdPopClose(); ghRun("connect", async () => { const { url } = await ghCall("/auth/start", "POST"); location.assign(url); }); }
-  if (b.dataset.hdgo != null) { hdPopClose(); S.tab = "workout"; S.view = +b.dataset.hdgo; S.started = { k: DAYS[S.view].key, t: Date.now() }; save(); renderAll(); scrollTo({ top: 0 }); toast("Workout started"); }
+  if (b.dataset.hdgo != null) { hdPopClose(); S.tab = "workout"; S.view = +b.dataset.hdgo; S.started = { k: D().key, t: Date.now() }; save(); renderAll(); scrollTo({ top: 0 }); toast("Workout started"); }
   if (b.dataset.hdsync != null) hdSync(true);
 });
 
