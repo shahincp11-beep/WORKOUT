@@ -56,7 +56,7 @@ function cbKg(n, f) {
   for (let i = S.sessions.length - 1; i >= 0; i--) { const w = S.sessions[i].w?.[n]; if (w) return Math.max(2.5, Math.round(w * f / 2.5) * 2.5); }
   return null;
 }
-function cbOpen(k, start) {
+function cbGo(k, start) {
   const st = cbState(), f = st && st.next === k ? st.kg : 1, r = gymReady(), lf = r && r.lv === "Light" ? 0.9 : 1;
   dayByKey(k).lib.forEach(e => { const id = k + "|" + e[0]; if (S.wts[id] == null || S.cbW !== st?.key) { const kg = cbKg(e[0], f * lf); if (kg) S.wts[id] = kg; } });
   S.cbW = st?.key || S.cbW;
@@ -144,7 +144,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest("[data-cbgo],[data-cbskip],[data-gyver]"); if (!t) return;
   e.preventDefault(); e.stopPropagation();
   const ds = t.dataset;
-  if (ds.cbgo) { cbOpen(ds.cbgo, !!t.closest("#ghpop")); return; }
+  if (ds.cbgo) { cbGo(ds.cbgo, !!t.closest("#ghpop")); return; }
   if (ds.cbskip) { (S.cbSkip = S.cbSkip || {})[ds.cbskip] = 1; save(); renderAll(); toast("Comeback plan skipped. Your normal rotation is up next."); return; }
   if (ds.gyver) {
     S.gyV = { d: today(), v: ds.gyver }; save();
