@@ -478,8 +478,9 @@ function buildReport(question){const L=[],td=today(),p=S.profile;
   L.push("","## What I'd like",question?.trim()?question.trim():"Tell me what's going well, what to change in my training, cardio and diet over the next 4 weeks, and anything in my health numbers I should discuss with my doctor.");
   return L.join("\n");}
 function renderInsights(){
+  const rp=typeof rpUI==="function"?rpUI():null;if(rp!==null){$("insBody").innerHTML=rp;rpDraw();return;}
   const ins=insights();
-  $("insBody").innerHTML=`${anUI()}${typeof trUI==="function"?trUI():""}
+  $("insBody").innerHTML=`${typeof rpUI==="function"?`<div class="seg rpseg">${[["report","Report"],["heart","Heart"],["plan","Plan"],["analysis","Analysis"]].map(([k,n])=>`<button class="${(S.rpSeg||"report")===k?"on":""}" data-rpseg="${k}">${n}</button>`).join("")}</div>`:""}${anUI()}${typeof trUI==="function"?trUI():""}
   <section class="sec"><div class="sh"><h2>AI Analysis</h2></div>
     <div class="card"><div style="display:flex;gap:12px;align-items:flex-start"><span class="itile" style="--ic:var(--tint);flex:none">${G.sparkle}</span><span class="ct"><span class="t1">Ask Claude about your progress</span><span class="t2">Copy a full report of your workouts, Fitbit Air activity, checkups and diet, then paste it into Claude for a personal analysis.</span></span></div>
       <textarea class="ask" id="askQ" placeholder="Add a question (optional), e.g. Why isn't my chest fat going down?"></textarea>

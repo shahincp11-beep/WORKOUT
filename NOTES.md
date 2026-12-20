@@ -65,3 +65,9 @@
 - `js/sync.js` (after cloud.js) – no server change: pulls the other device's newest locked copy from /api/backups (dev ≠ this device, t > CB.syT), unlocks, merges, then pushes via cbBackup. CB: sync (on/off), syT, syDev, syAt, syN.
 - Merge (syMerge): sessions joined by id (old ones get the same id on both devices, S.syV; new ones random), later edit wins (x.u), deletes travel as S.gone[id]; checkups/body by id; log joined; act/meals/protein/vids/shx joined per key; custom exercises joined by name; other keys: latest change wins using S._k (per-key change times stamped in save()). Per device: tab, filters, running workout (started, gyT…); while a workout runs, its sets/checks/reps stay local.
 - Safety copy `split4v3_presync` before each merge; Settings → Undo Last Sync Change. Auto backup throttle is 1 min while sync is on.
+
+## Health report (Phase 7)
+- `js/report.js` (after trends.js) – Insights segments S.rpSeg: Report (overall health score from training, sleep, recovery, activity, balance and blood tests; heart & blood card; ranked findings), Heart (heart risk, cholesterol verdict, WHO targets, risk factors, inherited-cholesterol score, results by group, every result, checkup plan), Plan (goals, week, food, sleep, 12-week targets, suggested changes), Analysis (the existing Analysis + Trends + AI report + Quick Checks).
+- Personal health details are never in the code: they come from `S.hp`, a private "MyFit health profile" JSON imported in Insights → Heart (Choose File). It is saved with your data, in backups and encrypted cloud copies. Checkups added in Health → Checkups (mmol/L) are merged in automatically.
+- Latest blood test counts 80%, the one before 16%, older ones 4% (weighted LDL etc.).
+- Styles at the end of css/app.css under "Phase 7", all classes prefixed `r` inside `.rp`.
