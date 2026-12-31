@@ -84,3 +84,10 @@
 - `js/drive.js` – Settings → Claude Data Copy. After each Fitbit sync / finished workout it writes 3 readable text files (health, workouts, checkups) and PUTs them to `/api/drive`; the server saves them in Drive folder "MyFit data" and keeps no copy. Settings in localStorage `workout_drive` (outside S and backups).
 - Server: `/drive/start`, `/drive/callback`, `/drive/status`, `/drive/off`, `/api/drive`. Own token in KV `dtok`, scope drive.file. Optional secrets DRIVE_CLIENT_ID / DRIVE_CLIENT_SECRET, else the Google Health client. `fresh` stops an older device replacing newer data.
 - No photos, names or addresses are copied (drClean).
+
+## Phase 11 (js/plus.js, last)
+- Workload in gymReady (15%): 7-day vs 28-day load (sets × 3 + cardio min + zone min); under 5 h sleep caps the score at 49. "Today's Training" card on Insights (plCard).
+- Own workout days: S.cdays [{id:"cd…",p,name,ex,del}] → plDays() rebuilds PROGRAMS[p].days and ALLDAYS; norm() is wrapped so import/sync apply them. Deleted days keep del:1 for history.
+- Settings: SET_G groups the .lh sections under headings; setOpen = the open one.
+- Send workouts: localStorage workout_send {on, from}; x.gs 1 sent, 2 Fitbit has it; POST /api/exercise, KV gs:<start>, extype, wantw. Names start with "MyFit " and are filtered out of /api/sync.
+- DEFVID has default videos for 25 of 26 must-dos (Barbell curl missing).

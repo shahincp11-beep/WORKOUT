@@ -703,3 +703,8 @@ body.wlive main,body.wlive .screen{padding-bottom:calc(env(safe-area-inset-botto
 .intag{flex:none;font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:color-mix(in srgb,var(--green,#30d158) 18%,transparent);color:var(--green,#30d158)!important}
 .inall{display:flex;gap:8px;margin-top:12px}.inall .inb{flex:1;min-height:44px}
 .inf{margin:10px 0 0;font-size:12px;color:var(--label2)}
+
+/* Phase 11 – Today's Training, Settings headings */
+.plbs{display:grid;gap:10px;margin-top:14px}.plb{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}.plb span{color:var(--label2)}.plb b{text-align:right;font-weight:600}
+.plb i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--fill2);overflow:hidden}.plb u{display:block;height:100%;border-radius:3px}
+.setg{margin-top:10px}.setin{padding:0 0 14px}.setg .chev{transition:transform .2s}

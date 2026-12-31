@@ -10,6 +10,7 @@ const APP_PAGE = APP + "/WORKOUT/";
 const API = "https://health.googleapis.com/v4/users/me";
 const SCOPES = ["activity_and_fitness", "health_metrics_and_measurements", "sleep", "nutrition", "location", "profile", "settings"]
   .map(s => "https://www.googleapis.com/auth/googlehealth." + s + ".readonly");
+const WRITE = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.writeonly";
 // Every data type listed in Google's docs; the probe shows which your account really offers.
 const TYPES = ["sleep", "steps", "distance", "floors", "altitude", "heart-rate", "daily-resting-heart-rate", "heart-rate-variability",
   "daily-heart-rate-variability", "time-in-heart-rate-zone", "calories-in-heart-rate-zone", "active-zone-minutes", "active-minutes",
@@ -200,7 +201,7 @@ async function sync(tok, tz, days) {
       tl: (v.stages || []).map(x => [x.type?.[0], Math.round((Date.parse(x.startTime) - t0) / 6e4), Math.round((Date.parse(x.endTime) - Date.parse(x.startTime)) / 6e4)]) };
   }).filter(s => s.start);
   if (ex.err) errs.exercise = ex.err;
-  out.ex = ex.pts.map(dp => {
+  out.ex = ex.pts.filter(dp => !/^MyFit /.test(val(dp, "exercise").displayName || "")).map(dp => {
     const v = val(dp, "exercise"), iv = v.interval || {}, m = v.metricsSummary || {}, z = m.heartRateZoneDurations || {};
     const fm = flat(m), fk = (re, not) => { const k = Object.keys(fm).find(k => re.test(k) && !(not && not.test(k)) && typeof fm[k] === "number"); return k ? fm[k] : null; };
     return { laps: fk(/length|lap/i, /pool|millimet/i), pool: fk(/pool/i), hrMax: fk(/max.*heart|heart.*max/i), start: iv.startTime, stop: iv.endTime, type: v.exerciseType, name: v.displayName || "", dur: secs(v.activeDuration),
@@ -467,8 +468,11 @@ export default {
 
     if (p === "/auth/start" && req.method === "POST") {
       const st = rnd(); await env.GH.put("st:" + st, "1", { expirationTtl: 600 });
+      // write=1/0 turns "send workouts to Google Health" permission on/off; later reconnects keep the choice
+      const w = u.searchParams.get("write"); if (w === "1") await env.GH.put("wantw", "1"); if (w === "0") await env.GH.delete("wantw");
+      const scopes = [...SCOPES, ...((await env.GH.get("wantw")) ? [WRITE] : [])];
       const q = new URLSearchParams({ client_id: env.CLIENT_ID, redirect_uri: u.origin + "/auth/callback", response_type: "code",
-        access_type: "offline", prompt: "consent", include_granted_scopes: "true", scope: SCOPES.join(" "), state: st });
+        access_type: "offline", prompt: "consent", include_granted_scopes: "true", scope: scopes.join(" "), state: st });
       return json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + q });
     }
     if (p === "/auth/disconnect" && req.method === "POST") {
@@ -480,13 +484,30 @@ export default {
       const t = await env.GH.get("tok", "json");
       if (!t) return json({ connected: false });
       const tok = await access(env), t2 = await env.GH.get("tok", "json");
-      return json({ connected: !!tok, expired: !!t2?.expired, since: t.since, scopes: (t.scope || "").split(" ").filter(s => s.includes("googlehealth")).map(s => s.split("googlehealth.")[1]) });
+      return json({ connected: !!tok, expired: !!t2?.expired, since: t.since, scopes: (t.scope || "").split(" ").filter(s => s.includes("googlehealth")).map(s => s.split("googlehealth.")[1].replace(/\.readonly$/, "")) });
     }
     const tok = await access(env);
     if (!tok) return json({ error: "Not connected or sign-in expired", reconnect: true }, 409);
     if (p === "/api/test") return json(await test(tok, tz));
     if (p === "/api/types") return json(await probe(tok));
     if (p === "/api/sync") return json(await sync(tok, tz, Math.max(2, Math.min(+u.searchParams.get("days") || 7, 30))));
+    // Phase 11: send one gym workout. "gs:<start>" remembers it, so the same workout is never created twice.
+    if (p === "/api/exercise" && req.method === "POST") {
+      let o = null; try { o = await req.json(); } catch {}
+      if (!o || !(o.t1 > o.t0) || o.t1 - o.t0 > 216e5 || o.t0 > Date.now() || Math.abs(o.off) > 50400) return json({ error: "Bad workout" }, 400);
+      const id = "gs:" + Math.round(o.t0); if (await env.GH.get(id)) return json({ ok: true, dup: true });
+      await env.GH.put(id, "sending");
+      const good = await env.GH.get("extype"), kinds = good ? [good] : ["STRENGTH_TRAINING", "WEIGHTLIFTING", "WEIGHTS", "WORKOUT"]; let r, j;
+      for (const k of kinds) {
+        const off = Math.round(o.off) + "s";
+        r = await fetch(API + "/dataTypes/exercise/dataPoints", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ dataSource: { recordingMethod: "ACTIVELY_MEASURED", platform: "GOOGLE_WEB_API" },
+          exercise: { interval: { startTime: new Date(o.t0).toISOString(), startUtcOffset: off, endTime: new Date(o.t1).toISOString(), endUtcOffset: off }, exerciseType: k, displayName: String(o.name || "MyFit Workout").slice(0, 40), activeDuration: Math.round((o.t1 - o.t0) / 1000) + "s" } }) });
+        j = await r.json().catch(() => ({})); if (r.ok && !j.error) { if (!good) await env.GH.put("extype", k); await env.GH.put(id, j.response?.name || j.name || "sent"); return json({ ok: true }); }
+        if (r.status !== 400) break;
+      }
+      if (r.status < 500) await env.GH.delete(id); // clearly refused: safe to try again later
+      return json({ error: r.status === 403 ? "Google needs permission. Tap Allow in Google" : "Google Health: " + String(j.error?.message || r.status).slice(0, 50) }, 502);
+    }
     if (p === "/api/raw") { // for building Phase 4b: one data type, newest first
       const t = (u.searchParams.get("type") || "").replace(/[^a-z-]/g, ""), n = Math.min(+u.searchParams.get("n") || 3, 25);
       return json((await gget(tok, `/dataTypes/${t}/dataPoints?pageSize=${n}`)).j);

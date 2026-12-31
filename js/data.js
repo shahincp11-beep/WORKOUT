@@ -251,7 +251,32 @@ const G={
   }
 };
 // In-app video: tap play opens the player sheet. Default videos for must-do lifts; S.vids[name]={id,sh} overrides.
-const DEFVID={"Barbell bench press":{id:"gBZkSn-zsD0"}};
+const DEFVID={
+ "Barbell bench press":{id:"gBZkSn-zsD0"},
+ "Incline dumbbell press":{id:"8fXfwG4ftaQ",sh:true},
+ "Rope pushdown":{id:"vPeQu_L-1n0"},
+ "Overhead dumbbell extension":{id:"J565P8FzJXA",sh:true},
+ "Wide lat pulldown":{id:"02Qci1-0Aao",sh:true},
+ "Seated cable row":{id:"8QuMq1GMMng",sh:true},
+ "Single-arm dumbbell row":{id:"vbechsUCn24"},
+ "Seated dumbbell press":{id:"k6tzKisR3NY",sh:true},
+ "Dumbbell lateral raise":{id:"nnH63icHYXY"},
+ "Rear delt fly":{id:"9WpNWAM782Y",sh:true},
+ "Hanging leg raise":{id:"fLbZrF6MZuE"},
+ "Leg press":{id:"jA9tsYbA7Ms",sh:true},
+ "Romanian deadlift":{id:"amLSSb8cXok"},
+ "Walking lunges":{id:"I34ysEkPK7w"},
+ "Standing calf raise":{id:"4HQ8Am9IuME"},
+ "Chest-supported row":{id:"09wri23R4SU",sh:true},
+ "Trap bar deadlift":{id:"Vu4oXIRzx7w"},
+ "Seated leg curl":{id:"iIyGOUwO6vc",sh:true},
+ "Cable fly (high to low)":{id:"hhruLxo9yZU"},
+ "Chest dips":{id:"2c1l6dleAS0",sh:true},
+ "Hack squat":{id:"BLMNLLQu8co",sh:true},
+ "Hip thrust":{id:"-GEVlyzVbcg",sh:true},
+ "Seated calf raise":{id:"4f_-CJVbyxg",sh:true},
+ "Face pulls":{id:"0Po47vvj9g4"},
+ "Leg extension":{id:"xAUvXdHu1sI"}};
 const play=(n,extra="proper form",soft=false,img="")=>`<button type="button" class="play${soft?" soft":""}${img?" thumb":""}"${img?` style="--img:url(${img})"`:""} data-vid="${esc(n)}" data-vq="${esc(extra)}" aria-label="Watch how to do ${esc(n)}">${G.play}</button>`;
 const tierTag=t=>`<span class="tt ${t}">${t==="m"?G.star:""}${TIERS[t]}</span> · `;
 
