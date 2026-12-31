@@ -79,3 +79,8 @@
 ## MyFit Insights Sync (Phase 9)
 - Server: `/mcp/<key>` MCP connector "MyFit" (tools myfit_latest, myfit_part, myfit_send, myfit_inbox); key in KV `mcpkey`, made by POST /api/mcp-setup (Settings → Cloud Backup → Get Connector Link). Locked changes from the artifact: KV `in:<time>` (60 days), GET /api/inbox, POST /api/inbox/done.
 - `js/inbox.js` (last) – pulls, unlocks with the Cloud Backup password, keeps S.inbox, banner on Insights. Apply only: ops.wts, ops.nsx, ops.drop (optional exercises). Safety copy split4v3_presync first (Undo Last Sync Change).
+
+## Claude Data Copy (Phase 10)
+- `js/drive.js` – Settings → Claude Data Copy. After each Fitbit sync / finished workout it writes 3 readable text files (health, workouts, checkups) and PUTs them to `/api/drive`; the server saves them in Drive folder "MyFit data" and keeps no copy. Settings in localStorage `workout_drive` (outside S and backups).
+- Server: `/drive/start`, `/drive/callback`, `/drive/status`, `/drive/off`, `/api/drive`. Own token in KV `dtok`, scope drive.file. Optional secrets DRIVE_CLIENT_ID / DRIVE_CLIENT_SECRET, else the Google Health client. `fresh` stops an older device replacing newer data.
+- No photos, names or addresses are copied (drClean).

@@ -20,7 +20,7 @@ const TYPES = ["sleep", "steps", "distance", "floors", "altitude", "heart-rate",
 
 const cors = { "Access-Control-Allow-Origin": APP, "Access-Control-Allow-Headers": "X-App-Key, Content-Type", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Vary": "Origin" };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
-const page = (title, msg) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:17px -apple-system,system-ui;background:#000;color:#fff;text-align:center;padding:80px 24px"><h2>${title}</h2><p style="color:#aaa">${msg}</p><p><a href="${APP_PAGE}?google=1" style="display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600">Back to Workout</a></p></body>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
+const page = (title, msg, back = "google") => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:17px -apple-system,system-ui;background:#000;color:#fff;text-align:center;padding:80px 24px"><h2>${title}</h2><p style="color:#aaa">${msg}</p><p><a href="${APP_PAGE}?${back}=1" style="display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600">Back to Workout</a></p></body>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 const rnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, "0")).join("");
 function keyOk(req, env) {
   const a = req.headers.get("X-App-Key") || "", b = env.APP_KEY || "";
@@ -323,6 +323,45 @@ async function mcp(req, env) {
   return Response.json(out, { headers: { "Cache-Control": "no-store" } });
 }
 
+// ---------- Phase 10: Claude Data Copy (your own Google Drive) ----------
+// Separate sign-in from Google Health (KV "dtok"), scope drive.file only: it can touch just the files it made.
+// Optional secrets DRIVE_CLIENT_ID / DRIVE_CLIENT_SECRET (own Google project, published, so the sign-in does not end weekly).
+// The text passes through to Drive and is not stored here.
+const DFILES = ["MyFit health.txt", "MyFit workouts.txt", "MyFit checkups.txt"], DFOLDER = "MyFit data";
+const dcli = env => env.DRIVE_CLIENT_ID ? { client_id: env.DRIVE_CLIENT_ID, client_secret: env.DRIVE_CLIENT_SECRET } : { client_id: env.CLIENT_ID, client_secret: env.CLIENT_SECRET };
+async function daccess(env) {
+  const t = await env.GH.get("dtok", "json"); if (!t || t.expired) return null;
+  if (t.access && t.exp > Date.now() + 60000) return t;
+  const { ok, j } = await tokenCall(env, { ...dcli(env), grant_type: "refresh_token", refresh_token: t.refresh });
+  if (!ok) { if (j.error === "invalid_grant") { t.expired = Date.now(); await env.GH.put("dtok", JSON.stringify(t)); return null; } throw new Error("Google Drive is busy, try again"); }
+  t.access = j.access_token; t.exp = Date.now() + (j.expires_in || 3600) * 1000; await env.GH.put("dtok", JSON.stringify(t)); return t;
+}
+async function dcall(t, path, o = {}) {
+  const r = await fetch("https://www.googleapis.com" + path, { ...o, headers: { Authorization: "Bearer " + t.access, ...(o.headers || {}) } });
+  return { ok: r.ok, s: r.status, j: await r.json().catch(() => ({})) };
+}
+const dfail = r => { throw new Error("Google Drive: " + String(r.j.error?.message || "error " + r.s).slice(0, 60)); };
+// A file or folder still there and not in the bin?
+async function dalive(t, id) { if (!id) return false; const r = await dcall(t, `/drive/v3/files/${id}?fields=trashed`); if (r.ok) return !r.j.trashed; if (r.s === 404) return false; dfail(r); }
+async function dput(env, t, o) {
+  if (t.fresh && o.fresh < t.fresh) return { older: true };
+  t.ids = t.ids || {};
+  if (!(await dalive(t, t.folder))) {
+    const r = await dcall(t, "/drive/v3/files?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: DFOLDER, mimeType: "application/vnd.google-apps.folder" }) });
+    if (!r.ok) dfail(r); t.folder = r.j.id; t.ids = {}; await env.GH.put("dtok", JSON.stringify(t));
+  }
+  let size = 0;
+  for (const n of DFILES) {
+    const c = o.files[n], id = t.ids[n];
+    if (c == null) { if (id) { const r = await dcall(t, `/drive/v3/files/${id}`, { method: "DELETE" }); if (!r.ok && r.s !== 404) dfail(r); delete t.ids[n]; } continue; }
+    const live = await dalive(t, id), b = "myfit" + rnd();
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(live ? { name: n } : { name: n, parents: [t.folder] })}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${c}\r\n--${b}--`;
+    const r = await dcall(t, `/upload/drive/v3/files${live ? "/" + id : ""}?uploadType=multipart&fields=id`, { method: live ? "PATCH" : "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body });
+    if (!r.ok) dfail(r); t.ids[n] = r.j.id; size += c.length; await env.GH.put("dtok", JSON.stringify(t));
+  }
+  t.fresh = o.fresh; await env.GH.put("dtok", JSON.stringify(t)); return { ok: true, t: Date.now(), size };
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname;
@@ -339,6 +378,22 @@ export default {
       if (!ok || !j.refresh_token) return page("Not connected", "Google did not return a sign-in key (" + (j.error_description || j.error || "no refresh token") + "). Please try again.");
       await env.GH.put("tok", JSON.stringify({ refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, scope: j.scope || "", since: Date.now() }));
       return page("Connected ✓", "Google Health is linked to your Workout app. Go back to the app to test it.");
+    }
+
+    // Google Drive sign-in for the Claude Data Copy (Phase 10)
+    if (p === "/drive/callback") {
+      const st = u.searchParams.get("state"), code = u.searchParams.get("code");
+      if (u.searchParams.get("error")) return page("Not connected", "Google sign-in was cancelled.");
+      if (!st || !(await env.GH.get("dst:" + st))) return page("Link expired", "Please tap Connect Google Drive again in the app.");
+      await env.GH.delete("dst:" + st);
+      const { ok, j } = await tokenCall(env, { ...dcli(env), grant_type: "authorization_code", code, redirect_uri: u.origin + "/drive/callback" });
+      if (!ok || !j.refresh_token) return page("Not connected", "Google did not return a sign-in key. Please try again.");
+      if (!(j.scope || "").includes("drive.file")) return page("Not connected", "Drive access was not ticked. Please try again and tick the Google Drive box.");
+      const t = { refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, since: Date.now() };
+      const a = await dcall(t, "/drive/v3/about?fields=user(emailAddress)"); t.email = a.j.user?.emailAddress || "";
+      const old = await env.GH.get("dtok", "json"); if (old && old.email && old.email === t.email) { t.folder = old.folder; t.ids = old.ids; t.fresh = old.fresh; }
+      await env.GH.put("dtok", JSON.stringify(t));
+      return page("Connected ✓", "Google Drive is linked to MyFit. Go back to the app: the first copy is made when you open it.", "drive");
     }
 
     // MyFit connector for Claude (Phase 9)
@@ -377,6 +432,34 @@ export default {
     if (p === "/api/inbox/done" && req.method === "POST") {
       const id = u.searchParams.get("id") || ""; if (!/^in:\d+$/.test(id)) return json({ error: "Bad id" }, 400);
       await env.GH.delete(id); return json({ ok: true });
+    }
+
+    // Phase 10: Claude Data Copy
+    if (p === "/drive/start" && req.method === "POST") {
+      const st = rnd(); await env.GH.put("dst:" + st, "1", { expirationTtl: 600 });
+      return json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: dcli(env).client_id, redirect_uri: u.origin + "/drive/callback", response_type: "code",
+        access_type: "offline", prompt: "consent select_account", scope: "https://www.googleapis.com/auth/drive.file", state: st }) });
+    }
+    if (p === "/drive/status" || p === "/drive/off" || p === "/api/drive") {
+      try {
+        const raw = await env.GH.get("dtok", "json"), t = raw && await daccess(env);
+        if (p === "/drive/status") return json({ connected: !!t, expired: !!raw && !t, email: raw?.email || "" });
+        if (p === "/drive/off" && req.method === "POST") {
+          if (raw && !t) return json({ error: "Drive sign-in expired. Reconnect first, then delete the copy" }, 409);
+          if (t) {
+            for (const id of Object.values(t.ids || {})) { const r = await dcall(t, `/drive/v3/files/${id}`, { method: "DELETE" }); if (!r.ok && r.s !== 404) dfail(r); }
+            await fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(t.refresh), { method: "POST" }).catch(() => {});
+          }
+          await env.GH.delete("dtok"); return json({ ok: true });
+        }
+        if (p === "/api/drive" && req.method === "PUT") {
+          if (!t) return json({ error: "Drive sign-in expired. Tap Reconnect" }, 409);
+          const body = await req.text(); if (body.length > 3e6) return json({ error: "Copy too large" }, 413);
+          let o = null; try { o = JSON.parse(body); } catch {}
+          if (!o?.files || typeof o.fresh !== "number" || DFILES.some(n => o.files[n] != null && typeof o.files[n] !== "string")) return json({ error: "Bad data copy" }, 400);
+          return json(await dput(env, t, o));
+        }
+      } catch (e) { return json({ error: String(e.message || e).slice(0, 80) }, 502); }
     }
 
     // Gym location (Phase 4c): open a Google Maps share link and read the exact spot from it
