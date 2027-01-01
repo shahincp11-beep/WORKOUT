@@ -100,7 +100,7 @@ function model(raw){
   const act=cl((Math.min(100,avg(wa.map(x=>x.steps))/100)+Math.min(100,sum(wa.map(x=>x.azm))/1.5))/2);
   const st=w.filter(x=>x.s&&x.s.start).map(x=>x.sh<15?x.sh+24:x.sh);const reg=st.length>=3?cl(100-sdv(st)*30):null;
   const sed=avg(wa.map(x=>x.sed));const sedS=ok(sed)?cl(100-(sed-420)/3):null;const shift=cl(100-w.filter(x=>x.dayS===true).length*15);
-  const p={Training:train,Sleep:sleep,Recovery:recov,Activity:act,Balance:cl(avg([reg,sedS,shift]))};if(BT)p['Blood tests']=BT.score;return{k:d.k,all:avg(Object.values(p)),...p,reg,sedS,shift}});
+  const p={Training:train,Sleep:sleep,Recovery:recov,Activity:act,Balance:cl(avg([reg,sedS,shift]))};if(BT)p['Blood tests']=BT.score;const fd=typeof fdScore==='function'?fdScore(w.map(x=>x.k)):null;if(ok(fd))p.Food=fd;return{k:d.k,all:avg(Object.values(p)),...p,reg,sedS,shift}});
  return{BT,HS,D,H,days,idx,first,end,ex,ses,L,gSets,gLast,byType,hb,hs,rb,rs,today,lastSleep,score,cH,cR,cS,acute,chronic,acwr,gymDays,hrvAfterGym,hrvAfterRest,C,last};
 }
 
@@ -165,16 +165,17 @@ function bloodCard(M){const B=M.BT;if(!B)return'';const l=B.lastL,hd=B.lp.map(v=
  <div class="rgrid rg4" style="margin-top:10px">${[['Latest LDL',`${f(l.v.ldl)} mg/dL · ${my(l.d)}`],['Weighted LDL',`${f(B.wL)} mg/dL`],['Latest HDL',`${f(l.v.hdl)} mg/dL`],['Latest triglycerides',`${f(l.v.tg)} mg/dL`],['HbA1c',B.a1?B.a1.v.hba1c+'%':'–'],['Latest tests in range',`${B.inR} of ${B.nT}`]].map(([a,b])=>`<div><div class="rkl">${a}</div><div class="rbig" style="font-size:20px">${b}</div></div>`).join('')}</div>
  <p class="rsm" style="margin-top:10px;line-height:1.55">${B.lastL.med?`Your LDL is ${f(l.v.ldl)} on ${MED()}, against about ${f(B.offL)} without it, so the medicine is doing the work. Take it daily; food, training and weight loss may let your doctor lower the dose.`:B.high?'Very high LDL with normal triglycerides and a strong family history points to inherited high cholesterol. Take all reports to your GP and ask about treatment and a repeat fasting test with ApoB and Lp(a).':`Your latest LDL of ${f(l.v.ldl)} is far better than the ${f(B.prevL.v.ldl)} before it${CK.med?', mostly thanks to '+CK.med.name:''}. Confirm it with a fasting test at the same lab as your earlier results.`} <span class="rmute">${WNOTE(B)}</span></p>
  <div class="rrow rsm" style="margin-top:8px"><span class="rmute">Next checkup: within 1–3 months, then every 6 months (around ${my(nx)} if you count from the last test)</span><a href="#" data-rpseg="heart" style="color:var(--acc);font-weight:700;min-height:32px">Open Heart</a></div>`)}
-const HC=['Training','Sleep','Recovery','Activity','Balance','Blood tests'];let HCFG=null;
+const HC0=['Training','Food','Sleep','Recovery','Activity','Balance','Blood tests'];let HC=HC0,HCFG=null;
 function healthCard(M){
  const hs=M.HS.filter(x=>x&&ok(x.all));if(hs.length<2)return'';const now=hs[hs.length-1],then=hs[Math.max(0,hs.length-29)];
- const d=now.all-then.all;const best=[...HC].sort((a,b)=>(now[b]-then[b])-(now[a]-then[a]))[0],low=[...HC].sort((a,b)=>now[a]-now[b])[0];
+ HC=HC0.filter(k=>ok(now[k]));const both=HC.filter(k=>ok(then[k])),fnew=ok(now.Food)&&!ok(then.Food); // a new part (Food) must not look like a rise or fall
+ const d=avg(both.map(k=>now[k]))-avg(both.map(k=>then[k]));const best=[...both].sort((a,b)=>(now[b]-then[b])-(now[a]-then[a]))[0],low=[...HC].sort((a,b)=>now[a]-now[b])[0];
  HCFG={type:'line',h:210,min:0,max:100,x:hs.map(x=>x.k),s:[{n:'Overall',c:ACC,v:hs.map(x=>x.all),wd:3},{n:'Training',c:'#2fa8d8',v:hs.map(x=>x.Training),wd:1.5,dash:1}],vf:v=>f(v),leg:1,label:'Overall health score'};
  return card('Overall health',`Rolling 7-day score out of 100 · ${dl(hs[0].k)} – ${dl(now.k)}`,`<div class="rrow" style="align-items:flex-end;margin-top:6px"><div class="rbig" style="font-size:48px">${f(now.all)}</div><div class="rchg ${d>=0?'rup':'rdn'}" style="font-size:15px;text-align:right">${sign(d)} since ${dl(then.k)}<br><span class="rmute">Most improved: ${best} · Weakest: ${low}</span></div></div>
  ${chart('hs',HCFG)}
- <div class="rchips" role="group" aria-label="Compare a part of the score">${HC.map((k,i)=>`<button class="rchip rhc" data-hc="${k}" aria-pressed="${i==0}"><b>${k}</b>${f(now[k])} <span class="rsm ${now[k]-then[k]>=0?'rup':'rdn'}">${sign(now[k]-then[k])}</span></button>`).join('')}</div>
- <p class="rsm rmute" style="margin-top:8px">Tap a part to lay it over the overall line.</p>
- <details><summary>How the score works</summary><p class="rsm rmute" style="margin-top:6px">Each part except Blood tests is scored 0–100 over the 7 days up to that date, and the overall score is their average. <b>Training</b>: gym days out of the 4 your split plans (MyFit workouts plus strength sessions your Fitbit picked up). <b>Sleep</b>: average sleep against 7.5 h. <b>Recovery</b>: 7-day HRV and resting heart rate against your own averages. <b>Activity</b>: steps against 10,000 a day and zone minutes against 150 a week. <b>Blood tests</b>: your latest checkup counts about 80%, the one before 16% and older ones the rest: share of tests with LDL under 130, HDL 40+, triglycerides under 150 and cholesterol/HDL 5 or less, plus the share of your latest results in range; it only changes when a new test is added. <b>Balance</b>: how regular your bedtime is, how much you sit, and how many daytime sleeps after night shifts (right now: regularity ${f(now.reg)}, sitting ${f(now.sedS)}, shift ${f(now.shift)}). This is this page's own scoring for spotting trends, not a medical measure.</p></details>`);
+ <div class="rchips" role="group" aria-label="Compare a part of the score">${HC.map((k,i)=>`<button class="rchip rhc" data-hc="${k}" aria-pressed="${i==0}"><b>${k}</b>${f(now[k])} <span class="rsm ${!ok(then[k])?'rmute':now[k]-then[k]>=0?'rup':'rdn'}">${ok(then[k])?sign(now[k]-then[k]):'new'}</span></button>`).join('')}</div>
+ <p class="rsm rmute" style="margin-top:8px">Tap a part to lay it over the overall line.${fnew?' Food has just joined the score, so the change since '+dl(then.k)+' leaves it out.':''}</p>
+ <details><summary>How the score works</summary><p class="rsm rmute" style="margin-top:6px">Each part except Blood tests is scored 0–100 over the 7 days up to that date, and the overall score is their average. <b>Training</b>: gym days out of the 4 your split plans (MyFit workouts plus strength sessions your Fitbit picked up). <b>Sleep</b>: average sleep against 7.5 h. <b>Recovery</b>: 7-day HRV and resting heart rate against your own averages. <b>Activity</b>: steps against 10,000 a day and zone minutes against 150 a week. <b>Food</b>: calories, saturated fat, salt and fibre against your targets, on days with 3 or more meals saved; it needs 2 such days in the week, otherwise it is left out. <b>Blood tests</b>: your latest checkup counts about 80%, the one before 16% and older ones the rest: share of tests with LDL under 130, HDL 40+, triglycerides under 150 and cholesterol/HDL 5 or less, plus the share of your latest results in range; it only changes when a new test is added. <b>Balance</b>: how regular your bedtime is, how much you sit, and how many daytime sleeps after night shifts (right now: regularity ${f(now.reg)}, sitting ${f(now.sedS)}, shift ${f(now.shift)}). This is this page's own scoring for spotting trends, not a medical measure.</p></details>`);
 }
 function insights(M){
  const out=[],{ses,days,L,end}=M;const lastS=ses[ses.length-1];
@@ -200,6 +201,36 @@ function insights(M){
  const bc=M.C.filter(c=>ok(c.r)&&Math.abs(c.r)>=.4).sort((a,b)=>Math.abs(b.r)-Math.abs(a.r))[0];
  if(bc)out.push({t:'info',h:`Strongest link: ${bc.a.toLowerCase()} and ${bc.b}`,b:` ${bc.r>0?'They rise together':'When one rises the other falls'} (r ${f(bc.r,2)}, ${bc.n} days). See Recovery.`});
  return out;
+}
+
+// Newest review written by the health team in Claude (S.rev, sent with the connector tool myfit_review)
+function teamCard(){
+ const N={doctor:'Personal doctor',nutritionist:'Personal nutritionist',trainer:'Personal fitness trainer',manager:'Personal health manager'};
+ return Object.keys(N).map(k=>S.rev?.[k]).filter(Boolean).map(v=>{const old=gap(v.d,today());
+  return card(N[v.by],`From Claude · data to ${dl(v.d)}${old>10?` · ${old} days old, ask for a new one`:''}`,`<p class="rtm">${esc(v.main)}</p>${(v.points||[]).map(p=>`<div class="rins"><span class="rtag rt-${p.s=='good'?'good':p.s=='watch'?'watch':'info'}">${p.s=='good'?'Good':p.s=='watch'?'Watch':'Note'}</span><div><b>${esc(p.h)}</b><span class="rsm rmute">${esc(p.b)}</span></div></div>`).join('')}${v.ask?.length?`<div class="rfx"><div class="rct">Ask your GP</div>${v.ask.map(q=>`<p class="rsm">${esc(q)}</p>`).join('')}</div>`:''}<p class="rsm rmute" style="margin-top:10px">${v.sure?esc(v.sure)+' ':''}AI health guide, not a doctor's diagnosis.</p>`)}).join('');
+}
+
+// One card for the week: food, training, intensity, consistency, sleep, heart, blood tests, and what to change next
+function weekCard(M){
+ const {days,ses,end}=M,T=S.foodT||{},w7=days.slice(-7),w28=days.slice(-28),D=typeof fdDays==='function'?fdDays():[],R=[],fx=[];
+ const row=(t,n,v,s)=>R.push(`<div class="rins"><span class="rtag rt-${t}">${t=='good'?'Good':t=='watch'?'Watch':'Note'}</span><div><b>${n}: ${v}</b><span class="rsm rmute">${s}</span></div></div>`);
+ if(D.length&&T.kHi){const m=D.flatMap(x=>x.L),n=D.length,k=fdSum(m,'kcal')/n,sf=fdSum(m,'sf')/n,bd=D.map(x=>M.idx[x.d]!=null?days[M.idx[x.d]].kcal:null),bn=bd.every(ok)?avg(bd):null,top=[...m].sort((a,b)=>(b.sf||0)-(a.sf||0))[0];
+  row(k>T.kHi||T.sf&&sf>T.sf?'watch':'good','Food',`${f(k)} kcal a day`,`Target ${f(T.kLo)}–${f(T.kHi)}.${T.sf?` Saturated fat ${f(sf)} g, limit ${T.sf} g.`:''}${n<5?` From only ${n} full days.`:''}`);
+  if(bn)row('info','Weight goal',`${f(Math.abs(bn-k))} kcal a day ${k<bn?'under':'over'} what you burn`,`Eaten ${f(k)}, burned ${f(bn)} by Fitbit's estimate.${k<bn&&bn-k<250?' A small gap, so weight comes off slowly.':''}`);
+  if(T.sf&&sf>T.sf&&top)fx.push([`Cut saturated fat first`,`It is ${f(sf/T.sf,1)} times your limit. The biggest source was ${esc(top.name)}, ${f(top.sf)} g.`]);}
+ else row('info','Food','not enough meals yet','Tell Claude what you eat. A day counts once 3 meals are saved.');
+ const g7=w7.filter(x=>M.gymDays.has(x.k)).length,mf=ses.filter(s=>gap(s.d,end)<7).length;
+ row(g7>=4?'good':g7>=3?'info':'watch','Training',`${g7} of 4 days`,`${mf} logged in MyFit; the rest are strength sessions Fitbit picked up.`);
+ row(M.acute>=150?'good':'watch','Intensity',`${f(M.acute)} of 150 zone minutes`,ok(M.acwr)&&M.chronic>=20?`${f(Math.abs(M.acwr-1)*100)}% ${M.acwr<1?'less':'more'} than your usual week.`:'Time with a raised heart rate, from Fitbit.');
+ const g28=w28.filter(x=>M.gymDays.has(x.k)).length,wk=[0,1,2,3].filter(i=>w28.slice(i*7,i*7+7).filter(x=>M.gymDays.has(x.k)).length>=4).length,lg=ses.length?gap(ses[ses.length-1].d,end):null;
+ const off=w28.filter(x=>!M.gymDays.has(x.k)),rd=off.filter(x=>x.sleepH>=6&&(typeof anRec!=='function'||(anRec(x.k)??0)>=60)).length,sh=off.filter(x=>ok(x.sleepH)&&x.sleepH<6).length;
+ row(g28>=14?'good':'watch','Consistency',`${g28} of 16 planned days in 4 weeks`,`${wk} of 4 weeks reached 4 days.${lg>4?` Last workout logged in MyFit was ${lg} days before this report.`:''}`);
+ row('info','Days off',`${rd} of ${off.length} looked ready to train`,`On those you had slept 6 h or more and recovered well. ${sh} came after a short night. Your plan has about 12 days off in 4 weeks.`);
+ const s7=avg(w7.map(x=>x.sleepH));if(ok(s7)){row(s7>=7?'good':'watch','Sleep',`${f(s7,1)} h a night`,`Goal 7 h.`);if(s7<6.5)fx.push(['Sleep a little longer',`Go to bed 30 minutes earlier. You average ${f(s7,1)} h, and short sleep holds back recovery and appetite control.`])}
+ const h7=avg(w7.map(x=>x.hrv)),r7=avg(w7.map(x=>x.rhr));if(ok(h7)&&ok(r7))row(ok(M.hb)&&h7<M.hb*.9?'watch':'good','Heart',`resting ${f(r7)} bpm, HRV ${f(h7)} ms`,`Your monthly averages are ${f(M.rb)} bpm and ${f(M.hb)} ms.`);
+ if(M.BT)row(M.BT.lastL.med||M.BT.high?'watch':'good','Blood tests',`LDL ${f(M.BT.lastL.v.ldl)} mg/dL`,`${dl(M.BT.lastL.d)} ${String(M.BT.lastL.d).slice(0,4)}${M.BT.lastL.med?`, on ${esc(MED())}`:''}. Food and training show their effect at your next test.`);
+ if(g7<4&&fx.length<2)fx.push(['Get your 4 gym days in',`You reached ${g7} this week.`]);
+ return card('This week, all together',`7 days to ${dl(end)} · food, training, Fitbit and blood tests`,`<div style="margin-top:4px">${R.join('')}</div>${fx.length?`<div class="rfx"><div class="rct">Change this week</div>${fx.slice(0,2).map((x,i)=>`<p><b>${i+1}. ${x[0]}</b><span class="rsm rmute">${x[1]}</span></p>`).join('')}</div>`:''}<button class="btn2" data-foodgo="1" style="width:100%;margin-top:12px">See Food Habits</button>`);
 }
 
 /* ---------- checkups ---------- */
@@ -395,7 +426,7 @@ window.rpUI=function(){
  PLAN=planItems(M);let h='';
  if(cur==='report'){const B=M.BT,ins=insights(M),up=M.L.filter(l=>l.n>=2&&l.ch>0).sort((a,b)=>b.ch-a.ch)[0];
   const head=B&&B.lastL.med?`Your lifts are climbing${up?' ('+up.name.toLowerCase()+' up '+f(up.ch)+'%)':''}, and your cholesterol is controlled on ${MED()}: LDL ${f(B.lastL.v.ldl)}, against about ${f(B.offL)} without it. Take it daily, and keep working on sleep: ${f(avg(M.days.slice(-14).map(d=>d.sleepH)),1)} h a night.`:up?`Your ${up.name.toLowerCase()} is up ${f(up.ch)}% since you started logging. Sleep: ${f(avg(M.days.slice(-14).map(d=>d.sleepH)),1)} h a night.`:'';
-  h=`${head?`<p class="rhead">${esc(head)}</p>`:''}${healthCard(M)}${B?bloodCard(M):importUI(false)}
+  h=`${head?`<p class="rhead">${esc(head)}</p>`:''}${healthCard(M)}${weekCard(M)}${teamCard()}${B?bloodCard(M):importUI(false)}
   <div class="rcard"><div class="rct">What your data says</div><div class="rcs">Ranked by what matters most right now</div>${ins.map(i=>`<div class="rins"><span class="rtag rt-${i.t}">${i.t=='good'?'Good':i.t=='watch'?'Watch':'Note'}</span><div><b>${esc(i.h)}</b><span class="rsm rmute">${esc(i.b)}</span></div></div>`).join('')}</div>`;}
  else if(cur==='heart'){h=(CK?vCheckups(M):'')+importUI(!!S.hp);}
  else if(cur==='plan'){h=CK?planMore(M):importUI(false);
@@ -405,6 +436,7 @@ window.rpUI=function(){
 window.rpDraw=function(){requestAnimationFrame(()=>{drawAll();document.querySelectorAll('.rp .rstack td:not([data-l])').forEach(c=>{let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''})})};
 let raf=0;new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(drawAll)}).observe(document.body);
 document.addEventListener('click',e=>{
+ if(e.target.closest('[data-foodgo]')){S.tab='health';S.hseg='diet';save();renderAll();const t=document.getElementById('fdHab')||document.getElementById('fdTop');if(t)window.scrollTo(0,t.getBoundingClientRect().top+scrollY-60);return}
  const sb=e.target.closest('[data-rpseg]');if(sb){e.preventDefault();S.rpSeg=sb.dataset.rpseg;save();renderAll();window.scrollTo(0,0);return}
  const hb=e.target.closest('[data-hc]');if(hb&&HCFG&&M){const k=hb.dataset.hc,hs=M.HS.filter(x=>x&&ok(x.all));HCFG.s[1]={n:k,c:'#64d2ff',v:hs.map(x=>x[k]),wd:1.5,dash:1};document.querySelectorAll('[data-hc]').forEach(x=>x.setAttribute('aria-pressed',x==hb));const el=document.getElementById('hs');if(el){draw(el,HCFG);const lg=el.nextElementSibling;if(lg)lg.innerHTML=HCFG.s.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')}return}
  if(e.target.id==='rpRemove'){if(confirm('Remove your health profile from this device?')){delete S.hp;save();renderAll();toast('Health profile removed')}}

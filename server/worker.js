@@ -278,11 +278,62 @@ async function bkPrune(env) {
 // same locked copy the app uploads: Claude and the server never see your password or your data unlocked.
 // Changes sent back from MyFit Insights are locked on your device too, stored as KV "in:<time>", and wait in the app.
 const PART = 500000;
+// Phase 12: live Fitbit reading for Claude. Off until the user turns it on in MyFit (KV "live" = "1"). Nothing read here is stored; only the time of the last read ("liveat").
+const pk = (o, re, not) => { if (!o) return null; const k = Object.keys(o).find(k => re.test(k) && (!not || !not.test(k)) && typeof o[k] === "number"); return k ? o[k] : null; };
+const rd1 = (v, p = 0) => v == null || !isFinite(v) ? null : Math.round(v * 10 ** p) / 10 ** p;
+const LZN = /FAT_BURN|CARDIO|PEAK|LIGHT|MODERATE|VIGOROUS|fatBurn/i;
+function liveDay(d) {
+  const mm = pk(d.r_distance, /sum/i) ?? pk(d.r_distance, /millimeters/i), az = d.r_activeZoneMinutes, h = d.r_heartRate;
+  const azm = az ? pk(az, /sum/i, LZN) ?? (Object.entries(az).filter(([k, v]) => typeof v === "number" && /sum|minutes/i.test(k)).reduce((s, [, v]) => s + v, 0) || null) : null;
+  const o = { steps: rd1(pk(d.r_steps, /sum/i) ?? pk(d.r_steps, /count/i)), km: rd1(mm != null ? mm / 1e6 : null, 1), kcal: rd1(pk(d.r_totalCalories, /sum/i) ?? pk(d.r_totalCalories, /kcal/i)), zoneMin: rd1(azm),
+    hrAvg: rd1(h && (pk(h, /(avg|average|mean)$/i) ?? pk(h, /avg|mean/i))), hrMin: rd1(pk(h, /(min|minimum)$/i)), hrMax: rd1(pk(h, /(max|maximum)$/i)), restingHr: rd1(d.rhr), hrv: rd1(d.hrv, 1), spo2: rd1(d.spo2, 1), breaths: rd1(d.br, 1), skinTempDiff: d.temp != null && d.tempBase != null ? rd1(d.temp - d.tempBase, 1) : null };
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v != null));
+}
+async function liveRead(env, a) {
+  if (await env.GH.get("live") !== "1") throw new Error("Live Fitbit reading is off. The user can turn it on in MyFit: Settings, Claude & Cloud, Let Claude Read Fitbit.");
+  const tok = await access(env); if (!tok) throw new Error("The Google Health sign-in has expired. The user must open MyFit and tap Reconnect Google. Do not present older data as current.");
+  let tz = String(a.tz || "Australia/Sydney"); try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { tz = "Australia/Sydney"; }
+  const r = await sync(tok, tz, Math.max(2, Math.min(Math.round(+a.days) || 3, 14))), loc = t => t ? new Date(t).toLocaleString("en-AU", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : null;
+  await env.GH.put("liveat", String(Date.now()));
+  return { readAt: loc(Date.now()), tz, from: r.from, to: r.to, note: "Straight from Google Health. The band must have synced to the phone, so last night or today can be missing; missing is not zero. Today is a part day. Gym sets and kg are not here.",
+    days: Object.fromEntries(Object.entries(r.days).filter(([d]) => d >= r.from && d <= r.to).sort(([x], [y]) => x < y ? 1 : -1).map(([d, v]) => [d, liveDay(v)])),
+    sleep: r.sleep.filter(s => s.end >= r.from).sort((x, y) => String(y.start).localeCompare(String(x.start))).map(s => ({ night: s.end, nap: s.nap || undefined, bed: loc(s.start), wake: loc(s.stop), asleepMin: s.asleep, awakeMin: s.awake, toSleepMin: s.toSleep, stages: s.stages })),
+    exercise: r.ex.sort((x, y) => String(y.start).localeCompare(String(x.start))).slice(0, 30).map(e => ({ start: loc(e.start), type: e.type, name: e.name || undefined, min: e.start && e.stop ? rd1((Date.parse(e.stop) - Date.parse(e.start)) / 6e4) : null, km: rd1(e.km, 2), hr: rd1(e.hr), kcal: rd1(e.kcal), zoneMin: rd1(e.azm) })),
+    weight: r.weight.sort((x, y) => x[0] < y[0] ? 1 : -1).slice(0, 5), failed: Object.keys(r.errs) };
+}
 const MCP_TOOLS = [
   { name: "myfit_latest", description: "Newest locked (encrypted) MyFit backup: id, time, size and number of parts. Unlocking needs the user's backup password on their device.", inputSchema: { type: "object", properties: {} } },
   { name: "myfit_part", description: "One part of a locked MyFit backup, as text. Join parts 0..n-1 in order to get the locked JSON.", inputSchema: { type: "object", properties: { id: { type: "string" }, i: { type: "integer", minimum: 0 } }, required: ["id", "i"] } },
   { name: "myfit_send", description: "Send changes (already locked with the user's backup password) to the MyFit app, where they wait until the user taps Apply.", inputSchema: { type: "object", properties: { locked: { type: "object", description: "Locked JSON {v,it,salt,iv,gz,data}" }, n: { type: "integer", description: "Number of changes" } }, required: ["locked"] } },
-  { name: "myfit_inbox", description: "Changes waiting in the MyFit app (times and counts only).", inputSchema: { type: "object", properties: {} } }];
+  { name: "myfit_inbox", description: "Changes waiting in the MyFit app (times and counts only).", inputSchema: { type: "object", properties: {} } },
+  { name: "myfit_meal", description: "Add, correct or remove meals in the MyFit food page. Send only meals the user ate and confirmed. Not locked: meals wait readable on the user's own server until the app collects them. The same id replaces a meal; del:true removes it. targets sets daily food targets.",
+    inputSchema: { type: "object", properties: {
+      meals: { type: "array", maxItems: 40, items: { type: "object", required: ["id", "d", "t", "name"], properties: {
+        id: { type: "string", description: "Stable id, YYYY-MM-DD-HHMM of when it was eaten; add -2 for a second meal at that time" }, d: { type: "string", description: "Local date YYYY-MM-DD" }, t: { type: "string", description: "Local time HH:MM, or empty if unknown" },
+        name: { type: "string" }, type: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack", "drink"] },
+        foods: { type: "array", items: { type: "object", properties: { n: { type: "string" }, q: { type: "string" } }, required: ["n"] } },
+        kcal: { type: "number" }, lo: { type: "number" }, hi: { type: "number" }, p: { type: "number", description: "Protein g" }, c: { type: "number", description: "Carbs g" }, su: { type: "number", description: "Sugar g" },
+        fi: { type: "number", description: "Fibre g" }, f: { type: "number", description: "Fat g" }, sf: { type: "number", description: "Saturated fat g" }, na: { type: "number", description: "Salt g" },
+        sure: { type: "string" }, note: { type: "string" }, del: { type: "boolean" } } } },
+      targets: { type: "object", description: "Daily targets. Leave out any that are not set.", properties: { kLo: { type: "number" }, kHi: { type: "number" }, p: { type: "number" }, sf: { type: "number" }, na: { type: "number" }, fi: { type: "number" } } } } } },
+  { name: "myfit_live", description: "Read the user's newest Fitbit data straight from Google Health, without opening the MyFit app: sleep, resting heart rate, HRV, SpO2, breathing, steps, zone minutes, calories, exercise. Use for questions about today, last night or this week. Works only while the user has it switched on in MyFit.", annotations: { readOnlyHint: true }, inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 2, maximum: 14, description: "How many days back, default 3" }, tz: { type: "string", description: "IANA time zone, default Australia/Sydney" } } } },
+  { name: "myfit_review", description: "Show a short written review from the user's MyFit health team on the Insights page. Newest per author is shown. Not locked while it waits on the user's own server: never include blood test numbers, medicine names, a diagnosis or anyone's name; the app shows its own numbers beside it.",
+    inputSchema: { type: "object", required: ["by", "d", "main"], properties: { by: { type: "string", enum: ["doctor", "nutritionist", "trainer", "manager"] }, d: { type: "string", description: "Date of the data used, YYYY-MM-DD" }, main: { type: "string", description: "The main point, one or two sentences" },
+      points: { type: "array", maxItems: 6, items: { type: "object", required: ["s", "h"], properties: { s: { type: "string", enum: ["good", "watch", "note"] }, h: { type: "string" }, b: { type: "string" } } } }, ask: { type: "array", maxItems: 4, items: { type: "string" }, description: "Questions for the GP" }, sure: { type: "string" } } } },
+  { name: "myfit_meals_waiting", description: "Meals sent but not yet collected by the MyFit app (times and counts only).", inputSchema: { type: "object", properties: {} } }];
+// Phase 12: food page. Meals wait in KV "fd:<time>-<random>" (60 days) until the app collects them, then they are deleted here.
+const FD_N = ["kcal", "lo", "hi", "p", "c", "su", "fi", "f", "sf", "na"];
+const fdTxt = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const fdNum = (o, ks, max = 20000) => { const r = {}; for (const k of ks) { const v = o?.[k]; if (v == null || v === "") continue; if (typeof v !== "number" || !isFinite(v) || v < 0 || v > max) throw new Error("Bad number for " + k); r[k] = Math.round(v * 10) / 10; } return r; };
+function fdMeal(m, u) {
+  const id = fdTxt(m?.id, 40); if (!/^\d{4}-\d\d-\d\d-[\w-]{1,28}$/.test(id)) throw new Error("Bad meal id");
+  if (m.del === true) return { id, del: 1, u };
+  if (!/^\d{4}-\d\d-\d\d$/.test(m.d || "") || isNaN(Date.parse(m.d))) throw new Error("Bad date"); if (m.t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(m.t)) throw new Error("Bad time");
+  const name = fdTxt(m.name, 90); if (!name) throw new Error("Meal name missing");
+  return { id, u, d: m.d, t: m.t || "", name, type: ["breakfast", "lunch", "dinner", "snack", "drink"].includes(m.type) ? m.type : "snack",
+    foods: (Array.isArray(m.foods) ? m.foods : []).slice(0, 20).map(x => ({ n: fdTxt(x?.n, 80), q: fdTxt(x?.q, 60) })).filter(x => x.n), ...fdNum(m, FD_N), sure: fdTxt(m.sure, 30), note: fdTxt(m.note, 300) };
+}
+async function fdList(env) { const r = await env.GH.list({ prefix: "fd:" }); return r.keys.map(k => ({ id: k.name, ...(k.metadata || {}) })).sort((a, b) => a.t - b.t); }
 async function inList(env) { const r = await env.GH.list({ prefix: "in:" }); return r.keys.map(k => ({ id: k.name, ...(k.metadata || {}) })).sort((a, b) => b.t - a.t); }
 async function mcpTool(env, name, a) {
   if (name === "myfit_latest") {
@@ -302,6 +353,22 @@ async function mcpTool(env, name, a) {
     return { ok: true, id, t };
   }
   if (name === "myfit_inbox") return { list: await inList(env) };
+  if (name === "myfit_meal") {
+    const t = Date.now(), L = Array.isArray(a.meals) ? a.meals : []; if (L.length > 40) throw new Error("Send 40 meals or fewer at a time");
+    const meals = L.map(m => fdMeal(m, t)), targets = a.targets ? { ...fdNum(a.targets, ["kLo", "kHi", "p", "sf", "na", "fi"]), u: t } : null;
+    if (!meals.length && !targets) throw new Error("Nothing to send");
+    const id = "fd:" + t + "-" + rnd().slice(0, 6); await env.GH.put(id, JSON.stringify({ meals, targets }), { metadata: { t, n: meals.length }, expirationTtl: 60 * 864e2 });
+    return { ok: true, id, meals: meals.length, targets: !!targets };
+  }
+  if (name === "myfit_live") return liveRead(env, a);
+  if (name === "myfit_review") {
+    const t = Date.now(); if (!["doctor", "nutritionist", "trainer", "manager"].includes(a.by)) throw new Error("Bad author"); if (!/^\d{4}-\d\d-\d\d$/.test(a.d || "") || isNaN(Date.parse(a.d))) throw new Error("Bad date");
+    const main = fdTxt(a.main, 400); if (!main) throw new Error("Main point missing");
+    const review = { by: a.by, d: a.d, u: t, main, points: (Array.isArray(a.points) ? a.points : []).slice(0, 6).map(x => ({ s: ["good", "watch", "note"].includes(x?.s) ? x.s : "note", h: fdTxt(x?.h, 90), b: fdTxt(x?.b, 260) })).filter(x => x.h), ask: (Array.isArray(a.ask) ? a.ask : []).slice(0, 4).map(x => fdTxt(x, 200)).filter(Boolean), sure: fdTxt(a.sure, 160) };
+    const id = "fd:" + t + "-" + rnd().slice(0, 6); await env.GH.put(id, JSON.stringify({ meals: [], review }), { metadata: { t, n: 0, by: a.by }, expirationTtl: 60 * 864e2 });
+    return { ok: true, id };
+  }
+  if (name === "myfit_meals_waiting") return { list: await fdList(env) };
   throw new Error("Unknown tool");
 }
 async function mcp(req, env) {
@@ -432,6 +499,21 @@ export default {
     }
     if (p === "/api/inbox/done" && req.method === "POST") {
       const id = u.searchParams.get("id") || ""; if (!/^in:\d+$/.test(id)) return json({ error: "Bad id" }, 400);
+      await env.GH.delete(id); return json({ ok: true });
+    }
+
+    // Phase 12: switch for live Fitbit reading (app key needed)
+    if (p === "/api/live") {
+      if (req.method === "POST") { if (u.searchParams.get("on") === "1") await env.GH.put("live", "1"); else await env.GH.delete("live"); }
+      return json({ on: await env.GH.get("live") === "1", last: +(await env.GH.get("liveat")) || null });
+    }
+    // Phase 12: meals from Claude
+    if (p === "/api/food" && req.method === "GET") {
+      const out = []; for (const x of (await fdList(env)).slice(0, 40)) { const b = await env.GH.get(x.id); if (b) out.push({ id: x.id, ...JSON.parse(b) }); }
+      return json({ list: out });
+    }
+    if (p === "/api/food/done" && req.method === "POST") {
+      const id = u.searchParams.get("id") || ""; if (!/^fd:\d+-[\w-]+$/.test(id)) return json({ error: "Bad id" }, 400);
       await env.GH.delete(id); return json({ ok: true });
     }
 

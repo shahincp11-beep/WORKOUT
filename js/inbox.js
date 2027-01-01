@@ -5,7 +5,8 @@
 // (Settings → iPhone & iPad Sync → Undo Last Sync Change).
 // Allowed changes only: ops.wts {"day|exercise": kg}, ops.nsx {"day|exercise": sets}, ops.drop {day: [exercise…]}.
 
-let inBusy = false, inUrl = null;
+let inBusy = false, inUrl = null, inLive = null, inNew = false;
+async function inLiveGet(on) { try { inLive = await cbFetch("/api/live" + (on == null ? "" : "?on=" + (on ? 1 : 0)), on == null ? "GET" : "POST"); if (on != null) toast(on ? "Claude can read your Fitbit data" : "Turned off"); } catch (e) { if (on != null) toast("Could not change it: " + e.message); } if ($("settings").classList.contains("open")) renderSettings(); }
 const inOK = () => !!(GH.url && GH.key && CB.pw);
 
 async function inPull() {
@@ -56,8 +57,10 @@ cbUI = function () {
   const on = GH.url && GH.key;
   return _cbUI() + `<div class="lh">MyFit Insights (Claude)</div><div class="group">
     <button class="cell action" id="inLink"${on ? "" : ' disabled style="opacity:.4"'}><span class="lbl">${inUrl ? "Copy Connector Link Again" : "Get Connector Link"}</span></button>
+    <label class="cell"><span class="ct"><span class="t1">Let Claude Read Fitbit</span><span class="t2">${inLive?.last ? "Last read " + cbAgo(inLive.last) : "Newest sleep, heart and steps when you ask"}</span></span><input type="checkbox" class="sw" id="inLive" ${inLive?.on ? "checked" : ""}${on && inLive ? "" : " disabled"}></label>
+    <button class="cell danger" id="inNew"${on ? "" : ' disabled style="opacity:.4"'}>${inNew ? "Tap Again: the Old Link Stops Working" : "Make New Link"}</button>
     ${inUrl ? `<div class="cell"><span class="ct"><span class="t2" style="word-break:break-all;user-select:all">${esc(inUrl)}</span></span></div>` : ""}</div>
-    <p class="lf">One-time setup: in Claude, open Settings → Connectors → Add custom connector, name it <b>MyFit</b> and paste this link. Then the Sync button in MyFit Insights reads your locked backup and can send changes here. Keep the link private.</p>`;
+    <p class="lf">One-time setup: in Claude, open Settings → Connectors → Add custom connector, name it <b>MyFit</b> and paste this link. Then the Sync button in MyFit Insights reads your locked backup and can send changes here. Keep the link private: it is the key. While Let Claude Read Fitbit is on, anyone with the link can read your Fitbit data (not blood tests). If someone else sees it, tap Make New Link and add the new one in Claude.</p>`;
 };
 
 const _renderAllIn = renderAll;
@@ -69,8 +72,12 @@ renderAll = function () {
 };
 
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-inapply],[data-indone],[data-inskip],#inLink"); if (!t) return;
+  const t = e.target.closest("[data-inapply],[data-indone],[data-inskip],#inLink,#inNew"); if (!t) return;
   e.preventDefault(); e.stopPropagation();
+  if (t.id === "inNew") {
+    if (!inNew) { inNew = true; renderSettings(); setTimeout(() => { inNew = false; if ($("settings").classList.contains("open")) renderSettings(); }, 5000); return; }
+    inNew = false; try { inUrl = (await cbFetch("/api/mcp-setup?new=1", "POST")).url; toast("New link made. Add it in Claude"); } catch (err) { toast("Could not make a new link: " + err.message); } renderSettings(); return;
+  }
   if (t.id === "inLink") {
     try { if (!inUrl) inUrl = (await cbFetch("/api/mcp-setup", "POST")).url; await navigator.clipboard?.writeText(inUrl).catch(() => {}); toast("Connector link copied"); }
     catch (err) { toast("Could not get the link: " + err.message); }
@@ -86,3 +93,5 @@ setTimeout(inPull, 2500);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") inPull(); });
 setInterval(inPull, 15 * 60e3);
 renderAll();
+document.addEventListener("change", e => { if (e.target.id === "inLive") inLiveGet(e.target.checked); });
+const _openSetIn = openSettings; openSettings = function () { _openSetIn(); if (GH.url && GH.key) inLiveGet(); };

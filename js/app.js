@@ -189,7 +189,7 @@ function renderVid(){const {n,q}=VID,v=vidOf(n),own=!!S.vids[n],def=S.defVids&&D
     ${own?`<div class="group vbtn"><button type="button" class="cell danger" id="vidDel">${def?"Back to Default Video":"Remove My Video"}</button></div>`:""}
     <div class="group vbtn"><button type="button" class="cell" id="vidClose" style="justify-content:center">Close</button></div></div>`;}
 function openSheet(id){closeMenu();$(id).classList.add("open");$("scrim").classList.add("open");document.body.style.overflow="hidden";}
-function closeSheets(){["sheet","settings","form","alts","vid","sum"].forEach(id=>$(id).classList.remove("open"));$("vidBody").innerHTML="";$("scrim").classList.remove("open");document.body.style.overflow="";}
+function closeSheets(){["sheet","settings","form","alts","vid","sum","food"].forEach(id=>$(id).classList.remove("open"));$("vidBody").innerHTML="";$("scrim").classList.remove("open");document.body.style.overflow="";}
 const openLib=()=>openSheet("sheet");
 const G_BOOKS=sv('<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h1A1.5 1.5 0 0 1 9 5.5V20M9 20V8.5A1.5 1.5 0 0 1 10.5 7h1A1.5 1.5 0 0 1 13 8.5V20M14.6 8.6l1.5-.4a1.5 1.5 0 0 1 1.8 1l2.8 10M3.5 20h17"/>');
 const G_GEAR=sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',{w:1.8});
@@ -541,7 +541,7 @@ function renderSettings(){
     <div style="height:14px"></div>
     <div class="group"><button class="cell danger" id="resetAll">${resetArm?"Tap Again to Erase Everything":"Reset All Progress"}</button></div>
     <p class="lf">Erases workouts, weights, activity, checkups and diet logs on this phone. Your plan goes back to the default.</p>
-    <p class="ver">Four-Day Split · Version 2.0</p>`;}
+    <p class="ver">Four-Day Split · Version 2.1</p>`;}
 function openSettings(){renderSettings();openSheet("settings");ghStatus();}
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if($("settings").classList.contains("open"))renderSettings();});
 new MutationObserver(()=>{if($("settings").classList.contains("open"))renderSettings();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});

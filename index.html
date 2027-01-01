@@ -150,6 +150,11 @@ img{max-width:100%}
   <div class="shead"><div class="snav"><span></span><div class="ttl"><b>Alternatives</b><span id="altSub"></span></div><button class="done" id="closeAlt">Done</button></div></div>
   <div class="sbody" id="altBody"></div>
 </div>
+<div class="sheet" id="food" role="dialog" aria-modal="true" aria-label="Meal">
+  <div class="grab"></div>
+  <div class="shead"><div class="snav"><span></span><div class="ttl"><b id="foodTtl">Meal</b></div><button class="done" id="closeFood">Done</button></div></div>
+  <div class="sbody" id="foodBody"></div>
+</div>
 <div class="vpop" id="vid" role="dialog" aria-modal="true" aria-label="Exercise video"><div class="vpin" id="vidBody"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="mscrim" id="mscrim"></div>
@@ -172,6 +177,7 @@ img{max-width:100%}
 <script src="js/inbox.js"></script>
 <script src="js/drive.js"></script>
 <script src="js/plus.js"></script>
+<script src="js/food.js"></script>
 <script>
 if("serviceWorker" in navigator&&location.protocol==="https:"){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
 </script>

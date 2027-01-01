@@ -46,6 +46,8 @@ function syMerge(L, R) {
   for (const k of ["checkups", "body"]) { const [a, b] = rNew(k) ? [L[k], R[k]] : [R[k], L[k]]; O[k] = syById(a, b, () => true).filter(x => !gone[x.id]); }
   { const m = new Map(); [...(R.log || []), ...(L.log || [])].forEach(x => m.set(x.d + "|" + x.m, x)); O.log = [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1); }
   for (const k of SY_JOIN) if (L[k] || R[k]) O[k] = rNew(k) ? { ...(L[k] || {}), ...(R[k] || {}) } : { ...(R[k] || {}), ...(L[k] || {}) };
+  if (L.food || R.food) { O.food = { ...(L.food || {}) }; for (const [i, m] of Object.entries(R.food || {})) if (!O.food[i] || (m.u || 0) > (O.food[i].u || 0)) O.food[i] = m; } // meals: newest version wins
+  if (L.rev || R.rev) { O.rev = { ...(L.rev || {}) }; for (const [b, v] of Object.entries(R.rev || {})) if ((v.u || 0) > (O.rev[b]?.u || 0)) O.rev[b] = v; }
   if (L.custom || R.custom) { O.custom = {}; for (const d of new Set([...Object.keys(L.custom || {}), ...Object.keys(R.custom || {})])) { const m = new Map(); [...(R.custom?.[d] || []), ...(L.custom?.[d] || [])].forEach(e => m.set(e[0], e)); O.custom[d] = [...m.values()]; } }
   O._k = { ...lk, ...K }; return O;
 }

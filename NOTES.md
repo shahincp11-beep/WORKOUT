@@ -91,3 +91,11 @@
 - Settings: SET_G groups the .lh sections under headings; setOpen = the open one.
 - Send workouts: localStorage workout_send {on, from}; x.gs 1 sent, 2 Fitbit has it; POST /api/exercise, KV gs:<start>, extype, wantw. Names start with "MyFit " and are filtered out of /api/sync.
 - DEFVID has default videos for 25 of 26 must-dos (Barbell curl missing).
+
+## Food page (Phase 12, js/food.js, last)
+- Health → Diet, above the older Diet sections. Meals come from Claude: connector tool `myfit_meal` → KV `fd:<time>-<rnd>` (60 days, not locked) → GET /api/food, saved in S.food, then POST /api/food/done deletes them on the server.
+- S.food {id: {id,d,t,name,type,foods:[{n,q}],kcal,lo,hi,p,c,su,fi,f,sf,na,sure,note,u}}; removed = {id,del:1,u}. S.foodT = targets {kLo,kHi,p,sf,na,fi,u}. Sync: newest u per meal wins.
+- Habits and charts use full days only (before today, 3+ meals). No meals or targets are ever written in this public repo.
+- Overall score (js/report.js HS): Food is the 7th part via fdScore (2+ full days in the week, else left out). weekCard = "This week, all together" on Insights → Report.
+- Team reviews: connector tool `myfit_review` (doctor, nutritionist, trainer, manager) → same fd: queue → S.rev[by], shown by teamCard on Insights → Report. No blood numbers or medicine names go through it.
+- Live Fitbit reading: connector tool `myfit_live` reads Google Health directly (same tokens as /api/sync), nothing stored. Off unless KV `live`="1", switched by the app (/api/live, app key). `liveat` = last read. Make New Link = /api/mcp-setup?new=1, the old link stops working.
